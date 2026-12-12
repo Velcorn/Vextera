@@ -5,7 +5,15 @@ import 'package:extera_next/config/themes.dart';
 
 class UnreadBubble extends StatelessWidget {
   final Room room;
-  const UnreadBubble({required this.room, super.key});
+  final Color? backgroundColor;
+  final Color? foregroundColor;
+
+  const UnreadBubble({
+    required this.room,
+    this.backgroundColor,
+    this.foregroundColor,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -28,22 +36,26 @@ class UnreadBubble extends StatelessWidget {
           : (unreadBubbleSize - 9) * room.notificationCount.toString().length +
                 9,
       decoration: BoxDecoration(
-        color: room.highlightCount > 0
-            ? theme.colorScheme.error
-            : hasNotifications || room.markedUnread
-            ? theme.colorScheme.primary
-            : theme.colorScheme.primaryContainer,
+        color:
+            backgroundColor ??
+            (room.highlightCount > 0
+                ? theme.colorScheme.error
+                : hasNotifications || room.markedUnread
+                ? theme.colorScheme.primary
+                : theme.colorScheme.primaryContainer),
         borderRadius: BorderRadius.circular(7),
       ),
       child: hasNotifications
           ? Text(
               room.notificationCount.toString(),
               style: TextStyle(
-                color: room.highlightCount > 0
-                    ? theme.colorScheme.onError
-                    : hasNotifications
-                    ? theme.colorScheme.onPrimary
-                    : theme.colorScheme.onPrimaryContainer,
+                color:
+                    foregroundColor ??
+                    (room.highlightCount > 0
+                        ? theme.colorScheme.onError
+                        : hasNotifications
+                        ? theme.colorScheme.onPrimary
+                        : theme.colorScheme.onPrimaryContainer),
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
               ),

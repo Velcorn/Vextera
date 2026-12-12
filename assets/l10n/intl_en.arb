@@ -4344,5 +4344,6 @@
         }
     },
     "hiddenMessage": "Hidden message",
-    "@hiddenMessage": {}
+    "@hiddenMessage": {},
+    "quickSwitcherRecent": "Recent"
 }

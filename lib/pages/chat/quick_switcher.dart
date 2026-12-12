@@ -1,0 +1,214 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+import 'package:extera_next/config/themes.dart';
+import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat_list/unread_bubble.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
+import 'package:extera_next/widgets/avatar.dart';
+import 'package:extera_next/widgets/matrix.dart';
+
+bool _isRecentRoom(Room room) =>
+    room.membership == Membership.join &&
+    !room.isSpace &&
+    !room.isLowPriority &&
+    !room.isHiddenBySoftIgnore;
+
+Future<void> showQuickSwitcher(
+  BuildContext context, {
+  required Room current,
+}) async {
+  final matrix = Matrix.of(context);
+  final rooms =
+      [
+        for (final client in matrix.chatListClients)
+          for (final room in client.rooms)
+            if ((room.client != current.client || room.id != current.id) &&
+                _isRecentRoom(room))
+              room,
+      ]..sort(
+        (a, b) =>
+            b.latestEventReceivedTime.compareTo(a.latestEventReceivedTime),
+      );
+  if (rooms.isEmpty) return;
+
+  final selected = await showModalBottomSheet<Room>(
+    context: context,
+    useRootNavigator: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    requestFocus: false,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (context) => _QuickSwitcherSheet(rooms: rooms.take(5)),
+  );
+  if (!context.mounted || selected == null || !selected.client.isLogged()) {
+    return;
+  }
+  final room = selected.client.getRoomById(selected.id);
+  if (room == null || !_isRecentRoom(room)) return;
+  if (matrix.client != room.client) matrix.setActiveClient(room.client);
+  context.go('/rooms/${Uri.encodeComponent(room.id)}');
+}
+
+class QuickSwitcherEdge extends StatefulWidget {
+  const QuickSwitcherEdge({super.key, required this.room});
+
+  final Room room;
+
+  static bool isAvailable(BuildContext context) =>
+      !kIsWeb &&
+      Theme.of(context).platform == TargetPlatform.android &&
+      !FluffyThemes.isColumnMode(context) &&
+      MediaQuery.viewInsetsOf(context).bottom == 0;
+
+  @override
+  State<QuickSwitcherEdge> createState() => _QuickSwitcherEdgeState();
+}
+
+class _QuickSwitcherEdgeState extends State<QuickSwitcherEdge> {
+  double _dragStartY = 0;
+  bool _isOpen = false;
+
+  void _onDragDown(DragDownDetails details) {
+    _dragStartY = details.globalPosition.dy;
+  }
+
+  Future<void> _onDragEnd(DragEndDetails details) async {
+    if (_isOpen ||
+        (details.primaryVelocity ?? 0) >= -300 ||
+        _dragStartY - details.globalPosition.dy < 32 ||
+        !QuickSwitcherEdge.isAvailable(context)) {
+      return;
+    }
+    _isOpen = true;
+    try {
+      await showQuickSwitcher(context, current: widget.room);
+    } finally {
+      _isOpen = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = math.max(
+      MediaQuery.systemGestureInsetsOf(context).bottom,
+      MediaQuery.viewPaddingOf(context).bottom,
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragDown: _onDragDown,
+      onVerticalDragEnd: _onDragEnd,
+      child: SizedBox(height: 24 + bottomInset),
+    );
+  }
+}
+
+class _QuickSwitcherSheet extends StatelessWidget {
+  const _QuickSwitcherSheet({required this.rooms});
+
+  final Iterable<Room> rooms;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = L10n.of(context);
+    final locals = MatrixLocals(l10n);
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+            child: Text(
+              l10n.quickSwitcherRecent,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final room in rooms)
+                Expanded(
+                  child: _QuickSwitcherItem(
+                    room: room,
+                    name: room.getLocalizedDisplayname(locals),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickSwitcherItem extends StatelessWidget {
+  const _QuickSwitcherItem({required this.room, required this.name});
+
+  final Room room;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final avatarRadius = BorderRadius.circular(room.isDirectChat ? 28 : 14);
+    final muted = room.pushRuleState != PushRuleState.notify;
+    return InkWell(
+      onTap: () => Navigator.of(context).pop(room),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
+        child: Column(
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Avatar(
+                  mxContent: room.avatar,
+                  client: room.client,
+                  name: name,
+                  size: 56,
+                  borderRadius: avatarRadius,
+                  shapeBorder: room.isDirectChat
+                      ? const CircleBorder()
+                      : RoundedRectangleBorder(borderRadius: avatarRadius),
+                ),
+                PositionedDirectional(
+                  top: -2,
+                  end: -4,
+                  child: UnreadBubble(
+                    room: room,
+                    backgroundColor: muted ? colors.outline : colors.error,
+                    foregroundColor: muted ? colors.surface : colors.onError,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name.trim().split(RegExp(r'\s+')).first,
+              semanticsLabel: name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

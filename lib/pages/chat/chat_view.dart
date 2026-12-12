@@ -19,6 +19,7 @@ import 'package:extera_next/pages/chat/chat_app_bar_title.dart';
 import 'package:extera_next/pages/chat/chat_event_list.dart';
 import 'package:extera_next/pages/chat/encryption_button.dart';
 import 'package:extera_next/pages/chat/pinned_events.dart';
+import 'package:extera_next/pages/chat/quick_switcher.dart';
 import 'package:extera_next/pages/chat/reply_display.dart';
 import 'package:extera_next/pages/dialer/back_to_livekit_call_button.dart';
 import 'package:extera_next/pages/dialer/livekit_call_manager.dart';
@@ -443,6 +444,9 @@ class _ChatViewState extends State<ChatView> {
 
           return Scaffold(
             extendBodyBehindAppBar: true,
+            bottomNavigationBar: QuickSwitcherEdge.isAvailable(context)
+                ? QuickSwitcherEdge(room: controller.room)
+                : null,
             appBar: AppBar(
               backgroundColor: AppSettings.enableChatFrostedGlass.value
                   ? Colors.transparent
