@@ -1,6 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,38 +58,55 @@ Future<void> showQuickSwitcher(
   context.go('/rooms/${Uri.encodeComponent(room.id)}');
 }
 
-class QuickSwitcherEdge extends StatefulWidget {
-  const QuickSwitcherEdge({super.key, required this.room});
+class QuickSwitcherSwipe extends StatefulWidget {
+  const QuickSwitcherSwipe({
+    super.key,
+    required this.room,
+    required this.child,
+  });
 
   final Room room;
+  final Widget child;
 
   static bool isAvailable(BuildContext context) =>
       !kIsWeb &&
       Theme.of(context).platform == TargetPlatform.android &&
-      !FluffyThemes.isColumnMode(context) &&
-      MediaQuery.viewInsetsOf(context).bottom == 0;
+      !FluffyThemes.isColumnMode(context);
 
   @override
-  State<QuickSwitcherEdge> createState() => _QuickSwitcherEdgeState();
+  State<QuickSwitcherSwipe> createState() => _QuickSwitcherSwipeState();
 }
 
-class _QuickSwitcherEdgeState extends State<QuickSwitcherEdge> {
-  double _dragStartY = 0;
+class _QuickSwitcherSwipeState extends State<QuickSwitcherSwipe> {
+  int? _pointer;
+  Offset? _start;
   bool _isOpen = false;
 
-  void _onDragDown(DragDownDetails details) {
-    _dragStartY = details.globalPosition.dy;
+  void _onPointerDown(PointerDownEvent event) {
+    if (_pointer != null || _isOpen) return;
+    _pointer = event.pointer;
+    _start = event.position;
   }
 
-  Future<void> _onDragEnd(DragEndDetails details) async {
-    if (_isOpen ||
-        (details.primaryVelocity ?? 0) >= -300 ||
-        _dragStartY - details.globalPosition.dy < 32 ||
-        !QuickSwitcherEdge.isAvailable(context)) {
-      return;
-    }
+  void _onPointerEnd(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    _pointer = null;
+    _start = null;
+  }
+
+  Future<void> _onPointerMove(PointerMoveEvent event) async {
+    final start = _start;
+    if (event.pointer != _pointer || start == null || _isOpen) return;
+
+    final offset = event.position - start;
+    final upward = -offset.dy;
+    if (upward < 48 || upward <= 1.5 * offset.dx.abs()) return;
+
+    _start = null;
     _isOpen = true;
     try {
+      FocusManager.instance.primaryFocus?.unfocus();
+      HapticFeedback.selectionClick();
       await showQuickSwitcher(context, current: widget.room);
     } finally {
       _isOpen = false;
@@ -98,18 +114,14 @@ class _QuickSwitcherEdgeState extends State<QuickSwitcherEdge> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final bottomInset = math.max(
-      MediaQuery.systemGestureInsetsOf(context).bottom,
-      MediaQuery.viewPaddingOf(context).bottom,
-    );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onVerticalDragDown: _onDragDown,
-      onVerticalDragEnd: _onDragEnd,
-      child: SizedBox(height: 24 + bottomInset),
-    );
-  }
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: _onPointerDown,
+    onPointerMove: _onPointerMove,
+    onPointerUp: _onPointerEnd,
+    onPointerCancel: _onPointerEnd,
+    child: widget.child,
+  );
 }
 
 class _QuickSwitcherSheet extends StatelessWidget {

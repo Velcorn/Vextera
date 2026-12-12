@@ -444,9 +444,6 @@ class _ChatViewState extends State<ChatView> {
 
           return Scaffold(
             extendBodyBehindAppBar: true,
-            bottomNavigationBar: QuickSwitcherEdge.isAvailable(context)
-                ? QuickSwitcherEdge(room: controller.room)
-                : null,
             appBar: AppBar(
               backgroundColor: AppSettings.enableChatFrostedGlass.value
                   ? Colors.transparent
@@ -740,7 +737,13 @@ class _ChatViewState extends State<ChatView> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               ReplyDisplay(controller),
-                                              ChatInputRow(controller),
+                                              ChatInputRow(
+                                                controller,
+                                                enableQuickSwitcher:
+                                                    QuickSwitcherSwipe.isAvailable(
+                                                      context,
+                                                    ),
+                                              ),
                                               ChatEmojiPicker(controller),
                                             ],
                                           );

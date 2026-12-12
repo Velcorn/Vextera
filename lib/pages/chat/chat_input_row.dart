@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat/quick_switcher.dart';
 import 'package:extera_next/pages/chat/recording_input_row.dart';
 import 'package:extera_next/pages/chat/recording_view_model.dart';
 import 'package:extera_next/pages/chat/video_note_recording_dialog.dart';
@@ -19,10 +20,15 @@ import 'input_bar.dart';
 
 class ChatInputRow extends StatelessWidget {
   final ChatController controller;
+  final bool enableQuickSwitcher;
 
   static const double height = 56.0;
 
-  const ChatInputRow(this.controller, {super.key});
+  const ChatInputRow(
+    this.controller, {
+    super.key,
+    this.enableQuickSwitcher = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +47,7 @@ class ChatInputRow extends StatelessWidget {
             onVideoSend: controller.onVideoNoteSend,
           );
         }
-        return Padding(
+        final input = Padding(
           padding: AppSettings.floatingInputBar.value
               ? EdgeInsets.zero
               : const EdgeInsets.symmetric(horizontal: 4),
@@ -445,6 +451,9 @@ class ChatInputRow extends StatelessWidget {
                   ],
           ),
         );
+        return enableQuickSwitcher
+            ? QuickSwitcherSwipe(room: controller.room, child: input)
+            : input;
       },
     );
   }

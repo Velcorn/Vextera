@@ -110,9 +110,13 @@ class _Matrix extends Fake implements MatrixState {
       '_Matrix';
 }
 
-Future<_Matrix> _pumpChat(WidgetTester tester) async {
+Future<_Matrix> _pumpChat(
+  WidgetTester tester, {
+  TargetPlatform platform = TargetPlatform.android,
+  double width = 400,
+}) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(400, 800);
+  tester.view.physicalSize = Size(width, 800);
   tester.view.padding = const FakeViewPadding(bottom: 24);
   tester.view.viewPadding = const FakeViewPadding(bottom: 24);
   tester.view.systemGestureInsets = const FakeViewPadding(bottom: 24);
@@ -149,16 +153,30 @@ Future<_Matrix> _pumpChat(WidgetTester tester) async {
             state.pathParameters['roomid']!,
           )!;
           final name = room.getLocalizedDisplayname();
+          const input = Material(
+            borderRadius: BorderRadius.all(Radius.circular(28)),
+            clipBehavior: Clip.antiAlias,
+            child: TextField(
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(horizontal: 20),
+                hintText: 'Message',
+              ),
+            ),
+          );
           return Scaffold(
             appBar: AppBar(leading: const BackButton(), title: Text(name)),
-            bottomNavigationBar: QuickSwitcherEdge.isAvailable(context)
-                ? QuickSwitcherEdge(room: room)
-                : null,
-            body: const Align(
-              alignment: Alignment.bottomRight,
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Chip(label: Text('See you tomorrow!')),
+            body: SafeArea(
+              minimum: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Chip(label: Text('See you tomorrow!')),
+                  QuickSwitcherSwipe.isAvailable(context)
+                      ? QuickSwitcherSwipe(room: room, child: input)
+                      : input,
+                ],
               ),
             ),
           );
@@ -176,7 +194,10 @@ Future<_Matrix> _pumpChat(WidgetTester tester) async {
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
         builder: (context, child) => Theme(
-          data: FluffyThemes.buildTheme(context, Brightness.dark),
+          data: FluffyThemes.buildTheme(
+            context,
+            Brightness.dark,
+          ).copyWith(platform: platform),
           child: RepaintBoundary(key: _screenshotKey, child: child!),
         ),
       ),
@@ -187,11 +208,11 @@ Future<_Matrix> _pumpChat(WidgetTester tester) async {
 }
 
 Future<void> _openSwitcher(WidgetTester tester) async {
-  await tester.flingFrom(const Offset(200, 765), const Offset(0, -95), 800);
+  await tester.drag(find.byType(TextField), const Offset(0, -65));
   await tester.pumpAndSettle();
 }
 
-Future<void> _saveScreenshot(WidgetTester tester) async {
+Future<void> _saveScreenshot(WidgetTester tester, String filename) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(_screenshotKey),
   );
@@ -199,9 +220,7 @@ Future<void> _saveScreenshot(WidgetTester tester) async {
     final image = await boundary.toImage(pixelRatio: 2);
     try {
       final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-      await File(
-        '/tmp/vextera_switcher.png',
-      ).writeAsBytes(data.buffer.asUint8List());
+      await File('/tmp/$filename').writeAsBytes(data.buffer.asUint8List());
     } finally {
       image.dispose();
     }
@@ -223,20 +242,10 @@ void main() {
     }
   });
 
-  testWidgets('edge swipe opens five other chats and navigates to a room', (
+  testWidgets('input swipe opens five other chats and navigates to a room', (
     tester,
   ) async {
     final matrix = await _pumpChat(tester);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    await tester.pumpAndSettle();
-    expect(find.byType(QuickSwitcherEdge), findsNothing);
-    tester.view.resetViewInsets();
-    await tester.pumpAndSettle();
-
-    await tester.flingFrom(const Offset(200, 765), const Offset(0, -25), 800);
-    await tester.pumpAndSettle();
-    expect(find.text('Recent'), findsNothing);
-
     await _openSwitcher(tester);
 
     final avatars = tester.widgetList<Avatar>(find.byType(Avatar)).toList();
@@ -273,15 +282,55 @@ void main() {
     expect(matrix.client, same(matrix.chatListClients.last));
   });
 
+  testWidgets(
+    'short and mostly horizontal input drags leave the sheet closed',
+    (tester) async {
+      await _pumpChat(tester);
+      for (final offset in [const Offset(0, -47), const Offset(90, -55)]) {
+        await tester.drag(find.byType(TextField), offset);
+        await tester.pumpAndSettle();
+        expect(find.text('Recent'), findsNothing);
+      }
+    },
+  );
+
+  testWidgets('input swipe is absent off Android and in column mode', (
+    tester,
+  ) async {
+    await _pumpChat(tester, platform: TargetPlatform.iOS);
+    expect(find.byType(QuickSwitcherSwipe), findsNothing);
+
+    await _pumpChat(tester, width: 900);
+    expect(find.byType(QuickSwitcherSwipe), findsNothing);
+  });
+
+  testWidgets(
+    'input swipe unfocuses the field and opens with the keyboard up',
+    (tester) async {
+      await _pumpChat(tester);
+      await tester.showKeyboard(find.byType(TextField));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.focusNode.hasFocus, isTrue);
+      expect(find.byType(QuickSwitcherSwipe), findsOneWidget);
+
+      await _openSwitcher(tester);
+      expect(editable.focusNode.hasFocus, isFalse);
+      expect(find.text('Recent'), findsOneWidget);
+    },
+  );
+
   testWidgets('renders the recent chats sheet in the app dark theme', (
     tester,
   ) async {
     await _pumpChat(tester);
+    if (_capture) await _saveScreenshot(tester, 'vextera-input-pill.png');
     await _openSwitcher(tester);
     expect(
       Theme.of(tester.element(find.text('Recent'))).brightness,
       Brightness.dark,
     );
-    if (_capture) await _saveScreenshot(tester);
+    if (_capture) await _saveScreenshot(tester, 'vextera-input-switcher.png');
   });
 }
