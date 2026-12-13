@@ -29,6 +29,8 @@ Vextera includes everything Extera has, plus these changes:
 - Option to hide the emoji and sticker button.
 - Telegram-style "Media, links & files" overview in chat details, and a
   trimmed chat details page (admin items grouped, unused ones hidden in bridged chats).
+  Long-press an item to jump to its message, save or share it; swipe between
+  images and videos in the viewer.
 - Voice message recording on Linux and Windows.
 
 **Settings and look**
