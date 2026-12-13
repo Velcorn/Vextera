@@ -174,6 +174,38 @@ class _QuickSwitcherItem extends StatelessWidget {
   final Room room;
   final String name;
 
+  Widget _buildLabel(BuildContext context, BoxConstraints constraints) {
+    final label = name.trim();
+    final style = Theme.of(context).textTheme.labelMedium!;
+    final size = style.fontSize!;
+    final minimum = (size * 0.8).clamp(10.0, double.infinity);
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+      ellipsis: '…',
+    );
+    var fontSize = size;
+    while (true) {
+      final candidate = style.copyWith(fontSize: fontSize);
+      painter.text = TextSpan(text: label, style: candidate);
+      painter.layout(maxWidth: constraints.maxWidth);
+      final fits = !painter.didExceedMaxLines;
+      if (fits || fontSize <= minimum) {
+        painter.dispose();
+        return Text(
+          label,
+          semanticsLabel: name,
+          maxLines: fits ? 1 : 2,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
+          style: candidate,
+        );
+      }
+      fontSize = (fontSize - 0.5).clamp(minimum, size);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -211,13 +243,7 @@ class _QuickSwitcherItem extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              name.trim().split(RegExp(r'\s+')).first,
-              semanticsLabel: name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium,
-            ),
+            LayoutBuilder(builder: _buildLabel),
           ],
         ),
       ),

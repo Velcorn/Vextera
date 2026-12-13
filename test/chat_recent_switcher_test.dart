@@ -126,9 +126,9 @@ Future<_Matrix> _pumpChat(
   final other = _Client();
   final matrix = _Matrix(client, [client, other]);
   final current = _Room(client, 'Maya Chen', 12);
-  _Room(client, 'Ravi Patel', 8);
+  _Room(client, 'Bob', 8);
   _Room(client, 'Design Studio', 10, isDirectChat: false, notificationCount: 3);
-  _Room(client, 'Alex Rivera', 7);
+  _Room(client, 'Dr. Maximilian Mustermann', 7);
   _Room(client, 'Space', 15, isSpace: true);
   _Room(client, 'Invite', 16, membership: Membership.invite);
   _Room(client, 'Archived', 17, membership: Membership.leave);
@@ -136,7 +136,7 @@ Future<_Matrix> _pumpChat(
   _Room(other, 'Sofia Klein', 11, notificationCount: 2);
   _Room(
     other,
-    'Weekend Plans',
+    'Family Group Chat Weekend',
     9,
     isDirectChat: false,
     hasNewMessages: true,
@@ -252,11 +252,12 @@ void main() {
     expect(avatars.map((avatar) => avatar.name), [
       'Sofia Klein',
       'Design Studio',
-      'Weekend Plans',
-      'Ravi Patel',
-      'Alex Rivera',
+      'Family Group Chat Weekend',
+      'Bob',
+      'Dr. Maximilian Mustermann',
     ]);
-    expect(find.text('Maya'), findsNothing);
+    expect(find.text('Family Group Chat Weekend'), findsOneWidget);
+    expect(find.text('Maya Chen'), findsOneWidget);
     final colors = Theme.of(tester.element(find.text('Recent'))).colorScheme;
     expect(avatars[1].borderRadius, BorderRadius.circular(14));
     final badges = tester
@@ -275,7 +276,7 @@ void main() {
     expect(find.text('Recent'), findsNothing);
 
     await _openSwitcher(tester);
-    await tester.tap(find.text('Sofia'));
+    await tester.tap(find.text('Sofia Klein'));
     await tester.pumpAndSettle();
     expect(find.text('Recent'), findsNothing);
     expect(find.text('Sofia Klein'), findsOneWidget);
