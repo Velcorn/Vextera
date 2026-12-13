@@ -1,4 +1,33 @@
 {
+    "sharedMediaTitle": "Медиа, ссылки и файлы",
+    "sharedMediaTab": "Медиа",
+    "sharedLinksTab": "Ссылки",
+    "sharedVoiceTab": "Голосовые",
+    "chatAdminSettings": "Настройки администратора",
+    "sharedMediaCount": "{count, plural, one{{count} медиафайл} few{{count} медиафайла} many{{count} медиафайлов} other{{count} медиафайла}}",
+    "@sharedMediaCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "sharedFileCount": "{count, plural, one{{count} файл} few{{count} файла} many{{count} файлов} other{{count} файла}}",
+    "@sharedFileCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "sharedLinkCount": "{count, plural, one{{count} ссылка} few{{count} ссылки} many{{count} ссылок} other{{count} ссылки}}",
+    "@sharedLinkCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
   "jumpToChat": "Перейти к чату...",
   "saveAttachments": "Сохранить вложения",
   "attachmentsSavedAt": "Вложения сохранены в {directory}",

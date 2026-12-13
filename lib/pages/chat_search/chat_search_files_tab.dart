@@ -90,18 +90,6 @@ class ChatSearchFilesTab extends StatelessWidget {
                 );
               }
               final event = events[i];
-              final filename =
-                  event.content.tryGet<String>('filename') ??
-                  event.content.tryGet<String>('body') ??
-                  L10n.of(context).unknownEvent('File');
-              final filetype = (filename.contains('.')
-                  ? filename.split('.').last.toUpperCase()
-                  : event.content
-                            .tryGetMap<String, dynamic>('info')
-                            ?.tryGet<String>('mimetype')
-                            ?.toUpperCase() ??
-                        'UNKNOWN');
-              final sizeString = event.sizeString;
               final prevEvent = i > 0 ? events[i - 1] : null;
               final sameEnvironment = prevEvent == null
                   ? false
@@ -140,23 +128,7 @@ class ChatSearchFilesTab extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                     ],
-                    Material(
-                      borderRadius: BorderRadius.circular(
-                        AppConfig.borderRadius,
-                      ),
-                      color: theme.colorScheme.onInverseSurface,
-                      clipBehavior: Clip.hardEdge,
-                      child: ListTile(
-                        leading: const Icon(Icons.file_present_outlined),
-                        title: Text(
-                          filename,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text('$sizeString | $filetype'),
-                        onTap: () => event.saveFile(context),
-                      ),
-                    ),
+                    ChatSearchFileTile(event: event),
                   ],
                 ),
               );
@@ -164,6 +136,40 @@ class ChatSearchFilesTab extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class ChatSearchFileTile extends StatelessWidget {
+  final Event event;
+
+  const ChatSearchFileTile({required this.event, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final filename =
+        event.content.tryGet<String>('filename') ??
+        event.content.tryGet<String>('body') ??
+        L10n.of(context).unknownEvent('File');
+    final filetype = (filename.contains('.')
+        ? filename.split('.').last.toUpperCase()
+        : event.content
+                  .tryGetMap<String, dynamic>('info')
+                  ?.tryGet<String>('mimetype')
+                  ?.toUpperCase() ??
+              'UNKNOWN');
+    final sizeString = event.sizeString;
+    return Material(
+      borderRadius: BorderRadius.circular(AppConfig.borderRadius),
+      color: theme.colorScheme.onInverseSurface,
+      clipBehavior: Clip.hardEdge,
+      child: ListTile(
+        leading: const Icon(Icons.file_present_outlined),
+        title: Text(filename, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('$sizeString | $filetype'),
+        onTap: () => event.saveFile(context),
+      ),
     );
   }
 }

@@ -11,7 +11,9 @@ import 'package:extera_next/pages/bootstrap/bootstrap_page.dart';
 import 'package:extera_next/pages/chat/chat.dart';
 import 'package:extera_next/pages/chat_access_settings/chat_access_settings_controller.dart';
 import 'package:extera_next/pages/chat_acl_settings/chat_acl_settings.dart';
+import 'package:extera_next/pages/chat_details/chat_admin_settings.dart';
 import 'package:extera_next/pages/chat_details/chat_details.dart';
+import 'package:extera_next/pages/chat_details/shared_media/shared_media_page.dart';
 import 'package:extera_next/pages/chat_encryption_settings/chat_encryption_settings.dart';
 import 'package:extera_next/pages/chat_list/chat_list.dart';
 import 'package:extera_next/pages/chat_list/quick_switcher/chat_quick_switcher_shortcut.dart';
@@ -595,6 +597,28 @@ abstract class AppRoutes {
                     ChatDetails(roomId: state.pathParameters['roomid']!),
                   ),
                   routes: [
+                    GoRoute(
+                      path: 'media',
+                      pageBuilder: (context, state) => defaultPageBuilder(
+                        context,
+                        state,
+                        SharedMediaPage(
+                          roomId: state.pathParameters['roomid']!,
+                        ),
+                      ),
+                      redirect: loggedOutRedirect,
+                    ),
+                    GoRoute(
+                      path: 'admin',
+                      pageBuilder: (context, state) => defaultPageBuilder(
+                        context,
+                        state,
+                        ChatAdminSettings(
+                          roomId: state.pathParameters['roomid']!,
+                        ),
+                      ),
+                      redirect: loggedOutRedirect,
+                    ),
                     GoRoute(
                       path: 'widgets',
                       pageBuilder: (context, state) => defaultPageBuilder(

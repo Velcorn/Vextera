@@ -1,0 +1,486 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:extera_next/config/app_settings.dart';
+import 'package:extera_next/config/themes.dart';
+import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat_details/chat_admin_settings.dart';
+import 'package:extera_next/pages/chat_details/chat_details.dart';
+import 'package:extera_next/pages/chat_details/shared_media/shared_media_page.dart';
+import 'package:extera_next/pages/chat_list/chat_list_item.dart';
+import 'package:extera_next/utils/chat_drafts.dart';
+import 'package:extera_next/widgets/avatar.dart';
+import 'package:extera_next/widgets/background_audio_player.dart';
+import 'package:extera_next/widgets/matrix.dart';
+
+const _scale = 2.5;
+const _roomId = '!trail:example.org';
+const _alex = '@alex:example.org';
+const _jo = '@jo:example.org';
+
+void main() {
+  testWidgets('renders chat details and the shared-media overview', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = _scale;
+    tester.view.physicalSize = const Size(1030, 2290);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init();
+    final thumbnails = (await tester.runAsync(_loadFixtures))!;
+    final database = _Database();
+    final client = _Client(database);
+    final room = _Room(client);
+    client.rooms.add(room);
+    database.events = _events(room, thumbnails);
+    addTearDown(client.onRoomState.close);
+    addTearDown(client.onSync.close);
+
+    final capture = GlobalKey();
+    final router = GoRouter(
+      initialLocation: '/rooms/$_roomId/details',
+      routes: [
+        GoRoute(
+          path: '/rooms/:roomId/details',
+          builder: (_, state) =>
+              ChatDetails(roomId: state.pathParameters['roomId']!),
+          routes: [
+            GoRoute(
+              path: 'media',
+              builder: (_, state) =>
+                  SharedMediaPage(roomId: state.pathParameters['roomId']!),
+            ),
+            GoRoute(
+              path: 'admin',
+              builder: (_, state) =>
+                  ChatAdminSettings(roomId: state.pathParameters['roomId']!),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    final audio = BackgroundAudioPlayerState();
+    addTearDown(audio.statusNotifier.dispose);
+    addTearDown(audio.trackNotifier.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<MatrixState>.value(value: _Matrix(client)),
+          Provider<BackgroundAudioPlayerState>.value(value: audio),
+        ],
+        child: RepaintBoundary(
+          key: capture,
+          child: Builder(
+            builder: (context) => MaterialApp.router(
+              debugShowCheckedModeBanner: false,
+              theme: FluffyThemes.buildTheme(context, Brightness.dark),
+              localizationsDelegates: L10n.localizationsDelegates,
+              routerConfig: router,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await Future.wait([
+        for (final bytes in thumbnails)
+          precacheImage(MemoryImage(bytes), capture.currentContext!),
+      ]);
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('8 media · 1 file · 5 links'), findsOneWidget);
+    expect(find.text('+3'), findsOneWidget);
+    expect(find.text('Threads'), findsNothing);
+    expect(find.text('Admin settings'), findsNothing);
+    expect(find.text('Custom emojis and stickers'), findsNothing);
+    expect(find.text('Widgets'), findsNothing);
+    expect(find.text('Privacy settings'), findsOneWidget);
+    expect(find.text('Alex Rivera'), findsOneWidget);
+    await _save(tester, capture, 'details_bridged');
+
+    room.states.remove('m.bridge');
+    client.onRoomState.add((
+      roomId: room.id,
+      state: room.getState(EventTypes.RoomName)!,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Threads'), findsOneWidget);
+    await _save(tester, capture, 'details_matrix_admin');
+
+    await tester.tap(find.text('Admin settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Access and visibility'), findsOneWidget);
+    expect(find.text('Chat permissions'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Media, links & files'));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('November 2026'), findsOneWidget);
+    await _save(tester, capture, 'overview_media');
+
+    await tester.tap(find.text('Files'));
+    await tester.pumpAndSettle();
+    expect(find.text('Packing list.pdf'), findsOneWidget);
+    expect(find.text('Voice note.ogg'), findsNothing);
+
+    await tester.tap(find.text('Links'));
+    await tester.pumpAndSettle();
+    expect(find.text('openstreetmap.org'), findsOneWidget);
+    expect(find.text('Weekend forecast'), findsOneWidget);
+    await _save(tester, capture, 'overview_links');
+
+    await tester.tap(find.text('Voice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alex Rivera'), findsOneWidget);
+    expect(find.text('0:23'), findsOneWidget);
+    await _save(tester, capture, 'overview_voice');
+
+    await tester.tap(find.widgetWithText(TextButton, 'Load more…'));
+    await tester.pumpAndSettle();
+    expect(find.text('1:02'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Load more…'), findsNothing);
+  });
+
+  testWidgets('refreshes a DM avatar when partner state arrives outside sync', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init();
+    final drafts = ChatDrafts(await SharedPreferences.getInstance());
+    final thumbnails = (await tester.runAsync(_loadFixtures))!;
+    final database = _Database()..avatar = thumbnails.first;
+    final client = _Client(database)..homeserver = Uri.https('example.org');
+    final room = _DirectRoom(client);
+    addTearDown(drafts.dispose);
+    addTearDown(client.onRoomState.close);
+    addTearDown(client.onSync.close);
+    await tester.pumpWidget(
+      Provider<MatrixState>.value(
+        value: _Matrix(client, drafts),
+        child: MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          home: Scaffold(body: ChatListItem(room, onTap: () {})),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Avatar>(find.byType(Avatar)).mxContent, isNull);
+
+    const url = 'mxc://example.org/jo-avatar';
+    room.setState(User(_jo, room: room, membership: 'join', avatarUrl: url));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Avatar>(find.byType(Avatar)).mxContent,
+      Uri.parse(url),
+    );
+  });
+}
+
+class _Database extends Fake implements DatabaseApi {
+  List<Event> events = [];
+  Uint8List? avatar;
+
+  @override
+  Future<Uint8List?> getFile(Uri mxcUri) async => avatar;
+
+  @override
+  Future<List<Event>> getEventList(
+    Room room, {
+    int start = 0,
+    bool onlySending = false,
+    int? limit,
+  }) async => events.skip(start).take(limit ?? events.length).toList();
+}
+
+class _Client extends Client {
+  _Client(DatabaseApi database)
+    : super('shared-media-fixture', database: database);
+
+  @override
+  String get userID => _alex;
+
+  @override
+  Future<CachedPresence> fetchCurrentPresence(
+    String userId, {
+    bool fetchOnlyFromCached = false,
+  }) async => CachedPresence(PresenceType.offline, null, null, false, userId);
+}
+
+class _Matrix extends Fake implements MatrixState {
+  @override
+  final Client client;
+
+  final ChatDrafts? _drafts;
+
+  _Matrix(this.client, [this._drafts]);
+
+  @override
+  ChatDrafts get chatDrafts => _drafts!;
+
+  @override
+  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
+      '_Matrix';
+}
+
+class _DirectRoom extends Room {
+  _DirectRoom(Client client) : super(id: _roomId, client: client) {
+    setState(_state(EventTypes.RoomName, {'name': 'Jo'}));
+  }
+
+  @override
+  String get directChatMatrixID => _jo;
+
+  @override
+  Future<User?> requestUser(
+    String mxID, {
+    bool ignoreErrors = false,
+    bool requestState = true,
+    bool? requestProfile,
+  }) async => null;
+}
+
+class _Room extends Room {
+  _Room(Client client)
+    : super(
+        id: _roomId,
+        client: client,
+        summary: RoomSummary.fromJson({'m.joined_member_count': 2}),
+      ) {
+    setState(_state(EventTypes.RoomName, {'name': 'Winter Trails'}));
+    setState(
+      _state(EventTypes.RoomTopic, {
+        'topic': 'Routes, cabin plans, and weekend trail photos.',
+      }),
+    );
+    setState(
+      _state(EventTypes.RoomCanonicalAlias, {
+        'alias': '#winter-trails:example.org',
+      }),
+    );
+    setState(
+      _state(EventTypes.RoomPowerLevels, {
+        'users': {_alex: 100},
+        'state_default': 50,
+      }),
+    );
+    setState(
+      _state('m.bridge', {
+        'protocol': {'id': 'telegram'},
+      }, key: 'trail'),
+    );
+    setState(
+      User(_alex, room: this, displayName: 'Alex Rivera', membership: 'join'),
+    );
+    setState(User(_jo, room: this, displayName: 'Jo Park', membership: 'join'));
+  }
+
+  @override
+  Future<RoomTimeline> getTimeline({
+    void Function(int index)? onChange,
+    void Function(int index)? onRemove,
+    void Function(int insertID)? onInsert,
+    void Function()? onNewEvent,
+    void Function()? onUpdate,
+    String? eventContextId,
+    int? limit = Room.defaultHistoryCount,
+  }) async =>
+      _Timeline(this, await client.database.getEventList(this, limit: limit));
+}
+
+StrippedStateEvent _state(
+  String type,
+  Map<String, Object?> content, {
+  String key = '',
+}) => StrippedStateEvent(
+  type: type,
+  content: content,
+  stateKey: key,
+  senderId: _alex,
+);
+
+class _Timeline extends Fake implements RoomTimeline {
+  @override
+  final Room room;
+  @override
+  final TimelineChunk chunk;
+
+  _Timeline(this.room, List<Event> events)
+    : chunk = TimelineChunk(events: events);
+
+  @override
+  List<Event> get events => chunk.events;
+
+  @override
+  bool canRequestHistory = true;
+
+  @override
+  Future<void> requestHistory({
+    int historyCount = Room.defaultHistoryCount,
+    StateFilter? filter,
+  }) async {
+    events.add(_voice(room, 20, _jo, 62000));
+    canRequestHistory = false;
+  }
+
+  @override
+  void cancelSubscriptions() {}
+}
+
+class _MediaEvent extends Event {
+  final Uint8List thumbnail;
+
+  _MediaEvent(Room room, int index, this.thumbnail)
+    : super(
+        room: room,
+        eventId: 'media-$index',
+        senderId: _alex,
+        type: EventTypes.Message,
+        originServerTs: DateTime(2026, index < 6 ? 12 : 11, 12 - index),
+        content: {
+          'msgtype': index == 1 ? MessageTypes.Video : MessageTypes.Image,
+          'body': 'Trail photo',
+          'url': 'mxc://example.org/media-$index',
+          'info': {
+            'thumbnail_url': 'mxc://example.org/thumb-$index',
+            if (index == 1) 'duration': 42000,
+          },
+        },
+      );
+
+  @override
+  Future<MatrixFile> downloadAndDecryptAttachment({
+    bool getThumbnail = false,
+    Future<Uint8List> Function(Uri)? downloadCallback,
+    bool fromLocalStoreOnly = false,
+    bool skipScanner = false,
+    void Function(int)? onDownloadProgress,
+  }) async => MatrixImageFile(
+    bytes: thumbnail,
+    name: 'trail.png',
+    mimeType: 'image/png',
+  );
+}
+
+Event _voice(Room room, int index, String sender, int duration) => Event(
+  room: room,
+  eventId: 'voice-$index',
+  senderId: sender,
+  type: EventTypes.Message,
+  originServerTs: DateTime(2026, 12, 12 - index),
+  content: {
+    'msgtype': MessageTypes.Audio,
+    'body': 'Voice note.ogg',
+    'org.matrix.msc3245.voice': {},
+    'info': {'duration': duration},
+  },
+);
+
+List<Event> _events(Room room, List<Uint8List> thumbnails) => [
+  for (var index = 0; index < thumbnails.length; index++)
+    _MediaEvent(room, index, thumbnails[index]),
+  _voice(room, 1, _alex, 23000),
+  _voice(room, 4, _jo, 18000),
+  Event(
+    room: room,
+    eventId: 'file',
+    senderId: _alex,
+    type: EventTypes.Message,
+    originServerTs: DateTime(2026, 12, 12),
+    content: {'msgtype': MessageTypes.File, 'body': 'Packing list.pdf'},
+  ),
+  for (final (index, body) in [
+    'https://openstreetmap.org/trails/Winter%20trail%20map',
+    'https://weather.example/Weekend%20forecast https://photos.example/Route%20photos',
+    'https://trails.example/Cabin%20booking',
+    'https://notes.example/Gear%20checklist',
+  ].indexed)
+    Event(
+      room: room,
+      eventId: 'link-$index',
+      senderId: _jo,
+      type: EventTypes.Message,
+      originServerTs: DateTime(2026, 12, 12 - index * 2),
+      content: {'msgtype': MessageTypes.Text, 'body': body},
+    ),
+];
+
+Future<List<Uint8List>> _loadFixtures() async {
+  await (FontLoader(
+    'Roboto',
+  )..addFont(rootBundle.load('assets/font/RobotoVariable.ttf'))).load();
+  await (FontLoader(
+    'Roboto Mono',
+  )..addFont(rootBundle.load('assets/font/RobotoMonoVariable.ttf'))).load();
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+
+  const colors = [
+    Color(0xFF597D85),
+    Color(0xFFB08469),
+    Color(0xFF83977C),
+    Color(0xFF8A81AF),
+    Color(0xFFAE9875),
+    Color(0xFF6D88AB),
+    Color(0xFF85A6A7),
+    Color(0xFFC39179),
+  ];
+  final thumbnails = <Uint8List>[];
+  for (final color in colors) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const rect = Rect.fromLTWH(0, 0, 128, 128);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [color, Color.lerp(color, Colors.black, .65)!],
+        ).createShader(rect),
+    );
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(128, 128);
+    final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+    thumbnails.add(
+      png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+    );
+    image.dispose();
+    picture.dispose();
+  }
+  return thumbnails;
+}
+
+Future<void> _save(WidgetTester tester, GlobalKey capture, String name) async {
+  if (!const bool.fromEnvironment('CAPTURE_CHAT_INFO')) return;
+  await tester.runAsync(() async {
+    final boundary =
+        capture.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: _scale);
+    try {
+      final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      final output = await Directory('.plans/screens').create(recursive: true);
+      await File('${output.path}/$name.png').writeAsBytes(
+        png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+      );
+    } finally {
+      image.dispose();
+    }
+  });
+}

@@ -57,6 +57,20 @@ class ChatListItem extends StatefulWidget {
 class _ChatListItemState extends State<ChatListItem> {
   Widget? _cachedChild;
   StreamSubscription<SyncUpdate>? _roomUpdateSubscription;
+  StreamSubscription<({String roomId, StrippedStateEvent state})>?
+  _avatarUpdateSubscription;
+
+  bool _isDirectAvatarUpdate(
+    ({String roomId, StrippedStateEvent state}) update,
+  ) {
+    final room = widget.room;
+    if (update.roomId != room.id) return false;
+    final partner = room.directChatMatrixID;
+    if (partner == null) return false;
+    final state = update.state;
+    return state.type == EventTypes.RoomAvatar ||
+        (state.type == EventTypes.RoomMember && state.stateKey == partner);
+  }
 
   void _invalidateChild() {
     if (!mounted) return;
@@ -67,15 +81,29 @@ class _ChatListItemState extends State<ChatListItem> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _cachedChild = null;
-    _roomUpdateSubscription ??= widget.room.client.onSync.stream
+    if (_roomUpdateSubscription == null) _subscribeToRoom();
+  }
+
+  void _subscribeToRoom() {
+    final client = widget.room.client;
+    _roomUpdateSubscription = client.onSync.stream
         .where((update) => update.rooms?.join?[widget.room.id] != null)
+        .listen((_) => _invalidateChild());
+    // The SDK resolves missing DM members outside the sync stream.
+    _avatarUpdateSubscription = client.onRoomState.stream
+        .where(_isDirectAvatarUpdate)
         .listen((_) => _invalidateChild());
   }
 
   @override
   void didUpdateWidget(covariant ChatListItem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.room != widget.room ||
+    if (!identical(oldWidget.room.client, widget.room.client)) {
+      _roomUpdateSubscription?.cancel();
+      _avatarUpdateSubscription?.cancel();
+      _subscribeToRoom();
+    }
+    if (!identical(oldWidget.room, widget.room) ||
         oldWidget.space != widget.space ||
         oldWidget.activeChat != widget.activeChat ||
         oldWidget.noBackgroundColor != widget.noBackgroundColor ||
@@ -87,6 +115,7 @@ class _ChatListItemState extends State<ChatListItem> {
   @override
   void dispose() {
     _roomUpdateSubscription?.cancel();
+    _avatarUpdateSubscription?.cancel();
     super.dispose();
   }
 
@@ -365,7 +394,10 @@ class _ChatListItemState extends State<ChatListItem> {
                                                           .directChatMatrixID ==
                                                       null
                                                   ? receipt.user.id !=
-                                                        widget.room.client.userID!
+                                                        widget
+                                                            .room
+                                                            .client
+                                                            .userID!
                                                   : receipt.user.id ==
                                                         widget
                                                             .room

@@ -1,4 +1,33 @@
 {
+    "sharedMediaTitle": "Media, links & files",
+    "sharedMediaTab": "Media",
+    "sharedLinksTab": "Links",
+    "sharedVoiceTab": "Voice",
+    "chatAdminSettings": "Admin settings",
+    "sharedMediaCount": "{count, plural, one{1 media item} other{{count} media}}",
+    "@sharedMediaCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "sharedFileCount": "{count, plural, one{1 file} other{{count} files}}",
+    "@sharedFileCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "sharedLinkCount": "{count, plural, one{1 link} other{{count} links}}",
+    "@sharedLinkCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
   "jumpToChat": "Jump to chat...",
   "saveAttachments": "Save attachments",
   "attachmentsSavedAt": "Attachments saved to {directory}",

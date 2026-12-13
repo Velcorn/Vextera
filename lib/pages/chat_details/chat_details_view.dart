@@ -5,8 +5,10 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat_details/chat_admin_settings.dart';
 import 'package:extera_next/pages/chat_details/chat_details.dart';
 import 'package:extera_next/pages/chat_details/participant_list_item.dart';
+import 'package:extera_next/pages/chat_details/shared_media/shared_media_card.dart';
 import 'package:extera_next/utils/fluffy_share.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/widgets/avatar.dart';
@@ -278,98 +280,49 @@ class ChatDetailsView extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 8),
+                  SharedMediaCard(room: room),
+                  const SizedBox(height: 8),
                   Material(
                     clipBehavior: .hardEdge,
                     color: theme.colorScheme.surfaceContainerHigh,
                     borderRadius: borderRadius,
                     child: Column(
                       children: [
-                        ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: theme.colorScheme.secondary,
-                            child: Icon(
-                              Icons.chat_bubble_outline,
-                              color: theme.colorScheme.onSecondary,
-                            ),
-                          ),
-                          title: Text(L10n.of(context).chatThreads),
-                          subtitle: Text(
-                            L10n.of(context).chatThreadsDescription,
-                          ),
-                          onTap: () =>
-                              context.push('/rooms/${room.id}/threads'),
-                          trailing: const Icon(Icons.chevron_right_outlined),
-                        ),
-                        const ListDivider(),
-                        ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: theme.colorScheme.tertiary,
-                            child: Icon(
-                              Icons.insert_emoticon_outlined,
-                              color: theme.colorScheme.onTertiary,
-                            ),
-                          ),
-                          title: Text(L10n.of(context).customEmojisAndStickers),
-                          subtitle: Text(L10n.of(context).setCustomEmotes),
-                          onTap: controller.goToEmoteSettings,
-                          trailing: const Icon(Icons.chevron_right_outlined),
-                        ),
-                        const ListDivider(),
-                        if (!room.isDirectChat) ...[
+                        if (room.showsGroupSettings) ...[
                           ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: theme.colorScheme.primary,
+                              backgroundColor: theme.colorScheme.secondary,
                               child: Icon(
-                                Icons.shield_outlined,
-                                color: theme.colorScheme.onPrimary,
+                                Icons.chat_bubble_outline,
+                                color: theme.colorScheme.onSecondary,
                               ),
                             ),
-                            title: Text(L10n.of(context).accessAndVisibility),
+                            title: Text(L10n.of(context).chatThreads),
                             subtitle: Text(
-                              L10n.of(context).accessAndVisibilityDescription,
+                              L10n.of(context).chatThreadsDescription,
                             ),
-                            onTap: () => context.push(
-                              '/rooms/${room.id}/details/access',
-                            ),
+                            onTap: () =>
+                                context.push('/rooms/${room.id}/threads'),
                             trailing: const Icon(Icons.chevron_right_outlined),
                           ),
                           const ListDivider(),
                         ],
-                        if (!room.isDirectChat) ...[
+                        if (room.showsAdminSettings) ...[
                           ListTile(
-                            title: Text(L10n.of(context).chatPermissions),
-                            subtitle: Text(
-                              L10n.of(context).whoCanPerformWhichAction,
-                            ),
                             leading: CircleAvatar(
                               backgroundColor: theme.colorScheme.tertiary,
                               child: Icon(
-                                Icons.edit_attributes_outlined,
+                                Icons.admin_panel_settings_outlined,
                                 color: theme.colorScheme.onTertiary,
                               ),
                             ),
+                            title: Text(L10n.of(context).chatAdminSettings),
                             trailing: const Icon(Icons.chevron_right_outlined),
-                            onTap: () => context.push(
-                              '/rooms/${room.id}/details/permissions',
-                            ),
+                            onTap: () =>
+                                context.push('/rooms/${room.id}/details/admin'),
                           ),
                           const ListDivider(),
                         ],
-                        ListTile(
-                          title: Text(L10n.of(context).widgets),
-                          subtitle: Text(L10n.of(context).widgetsDescription),
-                          leading: CircleAvatar(
-                            backgroundColor: theme.colorScheme.secondary,
-                            child: Icon(
-                              Icons.widgets_outlined,
-                              color: theme.colorScheme.onSecondary,
-                            ),
-                          ),
-                          trailing: const Icon(Icons.chevron_right_outlined),
-                          onTap: () =>
-                              context.push('/rooms/${room.id}/details/widgets'),
-                        ),
-                        const ListDivider(),
                         ListTile(
                           title: Text(L10n.of(context).chatPrivacy),
                           subtitle: Text(
