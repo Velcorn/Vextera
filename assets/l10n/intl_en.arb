@@ -1011,6 +1011,10 @@
     "@customEmojisAndStickers": {},
     "customEmojisAndStickersBody": "Add or share custom emojis or stickers which can be used in any chat.",
     "@customEmojisAndStickersBody": {},
+    "clearRecentEmojis": "Clear recent emojis",
+    "@clearRecentEmojis": {},
+    "clearRecentEmojisConfirmation": "Clear the recent emoji history for this account?",
+    "@clearRecentEmojisConfirmation": {},
     "emoteShortcode": "Emote shortcode",
     "@emoteShortcode": {
         "type": "String",
@@ -1108,6 +1112,16 @@
     },
     "fontSize": "Font size",
     "@fontSize": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "forgetChat": "Forget chat",
+    "@forgetChat": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "forgetSpace": "Forget space",
+    "@forgetSpace": {
         "type": "String",
         "placeholders": {}
     },
@@ -2582,6 +2596,11 @@
     },
     "youHaveBeenBannedFromThisChat": "You have been banned from this chat",
     "@youHaveBeenBannedFromThisChat": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "youHaveBeenBannedFromThisSpace": "You have been banned from this space",
+    "@youHaveBeenBannedFromThisSpace": {
         "type": "String",
         "placeholders": {}
     },
@@ -4376,5 +4395,7 @@
     },
     "hiddenMessage": "Hidden message",
     "@hiddenMessage": {},
-    "quickSwitcherRecent": "Recent"
+    "quickSwitcherRecent": "Recent",
+    "profileInfoNotLoaded": "Some profile information was not loaded because this user is ignored or banned.",
+    "@profileInfoNotLoaded": {}
 }

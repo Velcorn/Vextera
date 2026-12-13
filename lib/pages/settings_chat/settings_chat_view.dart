@@ -1,6 +1,7 @@
 import 'package:extera_next/pages/settings/search/settings_search_anchor.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/config/app_settings.dart';
@@ -22,6 +23,7 @@ class SettingsChatView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final borderRadius = BorderRadius.circular(AppConfig.borderRadius);
+    final client = Matrix.of(context).client;
 
     return Scaffold(
       appBar: AppBar(
@@ -268,6 +270,24 @@ class SettingsChatView extends StatelessWidget {
                         trailing: const Padding(
                           padding: EdgeInsets.all(16.0),
                           child: Icon(Icons.chevron_right_outlined),
+                        ),
+                      ),
+                      const ListDivider(),
+                      StreamBuilder(
+                        stream: client.onSync.stream.where(
+                          (update) =>
+                              update.accountData?.any(
+                                (event) =>
+                                    event.type ==
+                                    AppConfig.recentEmojisAccountDataKey,
+                              ) ??
+                              false,
+                        ),
+                        builder: (context, _) => ListTile(
+                          title: Text(L10n.of(context).clearRecentEmojis),
+                          trailing: const Icon(Icons.delete_outline),
+                          enabled: client.recentEmojis.isNotEmpty,
+                          onTap: controller.clearRecentEmojis,
                         ),
                       ),
                       const SizedBox(height: 8),

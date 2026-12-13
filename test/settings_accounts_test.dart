@@ -65,6 +65,19 @@ class _Client extends Fake implements Client {
   }) => fetchOwnProfile();
 
   @override
+  Future<CachedProfileInformation> getUserProfile(
+    String userId, {
+    Duration timeout = const Duration(seconds: 30),
+    Duration maxCacheAge = const Duration(days: 1),
+  }) => SynchronousFuture(
+    CachedProfileInformation.fromProfile(
+      ProfileInformation(displayname: displayName),
+      outdated: false,
+      updated: DateTime.utc(2026, 12, 13),
+    ),
+  );
+
+  @override
   Future<Map<String, Object?>> getProfileField(
     String userId,
     String keyName,

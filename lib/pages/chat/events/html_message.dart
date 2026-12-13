@@ -13,13 +13,14 @@ import 'package:matrix/matrix.dart';
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/widgets/avatar.dart';
+import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/mxc_image.dart';
 import 'package:extera_next/utils/font_fallback.dart';
 import '../../../utils/url_launcher.dart';
 
 class HtmlMessage extends StatefulWidget {
   final String html;
-  final Room room;
+  final Room? room;
   final Color textColor;
   final double fontSize;
   final TextStyle linkStyle;
@@ -35,7 +36,7 @@ class HtmlMessage extends StatefulWidget {
   const HtmlMessage({
     super.key,
     required this.html,
-    required this.room,
+    this.room,
     required this.fontSize,
     required this.linkStyle,
     this.textColor = Colors.black,
@@ -134,7 +135,7 @@ class _HtmlMessageState extends State<HtmlMessage> {
   int _spoilerCounter = 0;
 
   String get html => widget.html;
-  Room get room => widget.room;
+  Room? get room => widget.room;
   Color get textColor => widget.textColor;
   double get fontSize => widget.fontSize;
   TextStyle get linkStyle => widget.linkStyle;
@@ -271,6 +272,16 @@ class _HtmlMessageState extends State<HtmlMessage> {
             ?.primaryIdentifier;
         if (matrixId != null) {
           if (matrixId.sigil == '@') {
+            final room = this.room;
+            // Without a room the user cannot be resolved, render a plain link.
+            if (room == null) {
+              return WidgetSpan(
+                child: GestureDetector(
+                  onTap: () => onOpen(LinkableElement(matrixId, href)),
+                  child: Text(matrixId, style: linkStyle),
+                ),
+              );
+            }
             final user = room.unsafeGetUserFromMemoryOrFallback(matrixId);
             return WidgetSpan(
               child: MatrixPill(
@@ -285,9 +296,10 @@ class _HtmlMessageState extends State<HtmlMessage> {
             );
           }
           if (matrixId.sigil == '#' || matrixId.sigil == '!') {
+            final client = this.room?.client ?? Matrix.of(context).client;
             final room = matrixId.sigil == '!'
-                ? this.room.client.getRoomById(matrixId)
-                : this.room.client.getRoomByAlias(matrixId);
+                ? client.getRoomById(matrixId)
+                : client.getRoomByAlias(matrixId);
             return WidgetSpan(
               child: MatrixPill(
                 name: room?.getLocalizedDisplayname() ?? matrixId,

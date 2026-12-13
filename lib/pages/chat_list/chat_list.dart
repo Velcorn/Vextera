@@ -21,6 +21,7 @@ import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
 import 'package:extera_next/utils/check_updates.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:extera_next/utils/membership_extension.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/utils/privacy_options.dart';
 import 'package:extera_next/utils/set_own_status.dart';
@@ -123,7 +124,7 @@ class ChatListController extends State<ChatList>
 
   Iterable<Room> get _visibleRooms => visibleClients
       .expand((client) => client.rooms)
-      .where((room) => !room.isHiddenBySoftIgnore);
+      .where(filterSoftIgnoredRooms);
 
   Iterable<Room> get unreadRooms =>
       _visibleRooms.where((room) => room.isUnread);
@@ -186,10 +187,13 @@ class ChatListController extends State<ChatList>
       return;
     }
 
-    if (room.membership == Membership.ban) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.of(context).youHaveBeenBannedFromThisChat)),
-      );
+    // Banned rooms report Membership.leave on room level; check ban first.
+    if (room.isBanned) {
+      if (room.isSpace) {
+        setActiveSpace(room.id);
+        return;
+      }
+      context.go('/rooms/${room.id}');
       return;
     }
 
@@ -262,7 +266,7 @@ class ChatListController extends State<ChatList>
     final clients = visibleClients;
     final rooms = clients
         .expand((c) => c.rooms.where(filter))
-        .where((room) => !room.isHiddenBySoftIgnore)
+        .where(filterSoftIgnoredRooms)
         .toList();
     // single account keeps the sdk's own sort order
     if (clients.length > 1) rooms.sort(_compareRoomsAcrossAccounts);
@@ -507,8 +511,9 @@ class ChatListController extends State<ChatList>
     if (files.isEmpty) return;
 
     final matrix = Matrix.of(context);
-    final loggedInClients =
-        matrix.widget.clients.where((client) => client.isLogged()).toList();
+    final loggedInClients = matrix.widget.clients
+        .where((client) => client.isLogged())
+        .toList();
 
     if (loggedInClients.length > 1) {
       final selectedClient = await showAccountChooserDialog(

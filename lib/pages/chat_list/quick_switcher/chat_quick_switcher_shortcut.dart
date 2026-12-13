@@ -30,7 +30,7 @@ class _ChatQuickSwitcherShortcutState extends State<ChatQuickSwitcherShortcut> {
       !room.isSpace &&
       (room.membership == Membership.join ||
           room.membership == Membership.invite) &&
-      !room.isHiddenBySoftIgnore;
+      filterSoftIgnoredRooms(room);
 
   QuickSwitchRoom _roomOption(Room room, MatrixLocals locals) {
     final name = room.getLocalizedDisplayname(locals);

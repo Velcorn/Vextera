@@ -17,7 +17,7 @@ bool _isRecentRoom(Room room) =>
     room.membership == Membership.join &&
     !room.isSpace &&
     !room.isLowPriority &&
-    !room.isHiddenBySoftIgnore;
+    filterSoftIgnoredRooms(room);
 
 Future<void> showQuickSwitcher(
   BuildContext context, {

@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/bridged_sender.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/message_read_evidence.dart';
 import 'package:extera_next/utils/room_bridge.dart';
 import '../config/app_config.dart';
@@ -14,6 +15,9 @@ extension RoomStatusExtension on Room {
     final typingUsers = this.typingUsers;
     typingUsers.removeWhere((User u) => u.id == client.userID);
     typingUsers.removeWhere((User u) => client.ignoredUsers.contains(u.id));
+    typingUsers.removeWhere(
+      (User u) => client.shouldHideSoftIgnoredUser(u.id),
+    );
 
     if (AppConfig.hideTypingUsernames) {
       typingText = L10n.of(context).isTyping;
@@ -41,6 +45,19 @@ extension RoomStatusExtension on Room {
     return typingText;
   }
 
+  /// The newest event that should be previewed in the chat list.
+  ///
+  /// The SDK does not expose a synchronous room timeline, so only the last
+  /// event is considered; a soft ignored sender yields no preview.
+  Event? get previewLastEvent {
+    final lastEvent = this.lastEvent;
+    if (lastEvent == null ||
+        !client.shouldHideSoftIgnoredUser(lastEvent.senderId)) {
+      return lastEvent;
+    }
+    return null;
+  }
+
   List<Receipt> getReceipts(Timeline timeline, {String? eventId}) {
     if (timeline.events.isEmpty) return [];
     eventId ??= timeline.events.first.eventId;
@@ -58,7 +75,8 @@ extension RoomStatusExtension on Room {
       (receipt) =>
           receipt.user.id == client.userID ||
           receipt.user.id == timeline.events.first.senderId ||
-          client.ignoredUsers.contains(receipt.user.id),
+          client.ignoredUsers.contains(receipt.user.id) ||
+          client.shouldHideSoftIgnoredUser(receipt.user.id),
     );
     return lastReceipts.toList();
   }
@@ -67,7 +85,11 @@ extension RoomStatusExtension on Room {
     if (timeline.events.isEmpty) return false;
     for (final event in timeline.events) {
       if (event.receipts
-          .where((receipt) => receipt.user.id != client.userID!)
+          .where(
+            (receipt) =>
+                receipt.user.id != client.userID! &&
+                !client.shouldHideSoftIgnoredUser(receipt.user.id),
+          )
           .isNotEmpty) {
         return true;
       }
@@ -90,6 +112,7 @@ extension RoomStatusExtension on Room {
             if (receipt.key != sender &&
                 !bots.contains(receipt.key) &&
                 !isKnownBridgeBot(receipt.key) &&
+                !client.shouldHideSoftIgnoredUser(receipt.key) &&
                 (peer == null || receipt.key == peer))
               receipt.value.eventId,
     };

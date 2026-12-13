@@ -10,6 +10,8 @@ import 'package:extera_next/pages/chat_list/chat_call_indicator.dart';
 import 'package:extera_next/pages/chat_list/chat_draft_badge.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
+import 'package:extera_next/utils/membership_extension.dart';
 import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:extera_next/widgets/future_loading_dialog.dart';
@@ -121,11 +123,12 @@ class _ChatListItemState extends State<ChatListItem> {
 
   Widget _buildItem(BuildContext context) {
     final theme = Theme.of(context);
+    final client = widget.room.client;
 
     final isMuted = widget.room.pushRuleState != PushRuleState.notify;
     final typingText = widget.room.getLocalizedTypingText(context);
-    final lastEvent = widget.room.lastEvent;
-    final ownMessage = lastEvent?.senderId == widget.room.client.userID;
+    final lastEvent = widget.room.previewLastEvent;
+    final ownMessage = lastEvent?.senderId == client.userID;
     final unread = widget.room.isUnread;
     final directChatMatrixId = widget.room.directChatMatrixID;
     final isDirectChat = directChatMatrixId != null;
@@ -256,6 +259,15 @@ class _ChatListItemState extends State<ChatListItem> {
                   ),
                 ),
                 ChatCallIndicator(room: widget.room),
+                if (widget.room.isBanned)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4.0),
+                    child: Icon(
+                      Icons.block_outlined,
+                      size: 16,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
                 if (isMuted)
                   const Padding(
                     padding: EdgeInsets.only(left: 4.0),
@@ -308,7 +320,7 @@ class _ChatListItemState extends State<ChatListItem> {
                   ChatDraftBadge(widget.room),
                 if (typingText.isEmpty &&
                     ownMessage &&
-                    widget.room.lastEvent?.status.isSending == true) ...[
+                    lastEvent?.status.isSending == true) ...[
                   const SizedBox(
                     width: 16,
                     height: 16,
@@ -364,9 +376,8 @@ class _ChatListItemState extends State<ChatListItem> {
                                   plaintextBody: true,
                                   removeMarkdown: false,
                                   withSenderNamePrefix:
-                                      (!isDirectChat ||
-                                      directChatMatrixId !=
-                                          widget.room.lastEvent?.senderId),
+                                      !isDirectChat ||
+                                      directChatMatrixId != lastEvent.senderId,
                                 )
                               : null,
                           initialData: lastEvent?.calcLocalizedBodyFallback(
@@ -389,19 +400,15 @@ class _ChatListItemState extends State<ChatListItem> {
                                       : lastEvent.receipts
                                             .where(
                                               (receipt) =>
-                                                  widget
-                                                          .room
-                                                          .directChatMatrixID ==
-                                                      null
-                                                  ? receipt.user.id !=
-                                                        widget
-                                                            .room
-                                                            .client
-                                                            .userID!
-                                                  : receipt.user.id ==
-                                                        widget
-                                                            .room
-                                                            .directChatMatrixID,
+                                                  (directChatMatrixId == null
+                                                      ? receipt.user.id !=
+                                                            client.userID!
+                                                      : receipt.user.id ==
+                                                            directChatMatrixId) &&
+                                                  !client
+                                                      .shouldHideSoftIgnoredUser(
+                                                        receipt.user.id,
+                                                      ),
                                             )
                                             .isNotEmpty
                                       ? Icons.done_all
@@ -439,8 +446,7 @@ class _ChatListItemState extends State<ChatListItem> {
                                     color: unread || widget.room.hasNewMessages
                                         ? theme.colorScheme.onSurface
                                         : theme.colorScheme.outline,
-                                    decoration:
-                                        widget.room.lastEvent?.redacted == true
+                                    decoration: lastEvent?.redacted == true
                                         ? TextDecoration.lineThrough
                                         : null,
                                   ),
