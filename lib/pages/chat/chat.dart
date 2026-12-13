@@ -43,6 +43,7 @@ import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/synapse_admin_extension.dart';
 import 'package:extera_next/utils/neurogate.dart';
+import 'package:extera_next/utils/ogg_opus_remux.dart';
 import 'package:extera_next/utils/other_party_can_receive.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/utils/privacy_options.dart';
@@ -1196,10 +1197,15 @@ class ChatController extends State<ChatPageWithRoom>
       context: context,
       future: audioFile.readAsBytes,
     );
-    final bytes = bytesResult.result;
+    var bytes = bytesResult.result;
     if (bytes == null) return;
 
     final mimeType = lookupMimeType(fileName, headerBytes: bytes);
+    if (mimeType == 'audio/ogg') {
+      final remuxed = remuxOggOpus(bytes);
+      if (remuxed == null) Logs().w('Unable to remux Ogg Opus voice message');
+      bytes = remuxed ?? bytes;
+    }
     final ext = mimeType == null ? null : extensionFromMime(mimeType);
     if (ext != null) {
       fileName = 'voice_message_${DateTime.now().millisecondsSinceEpoch}.$ext';
