@@ -620,13 +620,30 @@ class ChatController extends State<ChatPageWithRoom>
     _getThreads();
   }
 
+  bool initialScrollDone = false;
+
+  void _finishInitialScroll() {
+    if (!mounted || initialScrollDone) return;
+    setState(() => initialScrollDone = true);
+  }
+
   void _tryLoadTimeline() async {
     final initialEventId = widget.eventId;
     loadTimelineFuture = _getTimeline();
     Logs().v("Trying to load timeline...");
     try {
       await loadTimelineFuture;
-      if (initialEventId != null) scrollToEventId(initialEventId, null);
+      final binding = WidgetsBinding.instance;
+      await binding.endOfFrame;
+      if (!mounted) return;
+      if (initialEventId != null) {
+        await scrollToEventId(
+          initialEventId,
+          null,
+          duration: const Duration(milliseconds: 1),
+        );
+        return;
+      }
 
       var readMarkerEventIndex = readMarkerEventId.isEmpty || timeline == null
           ? -1
@@ -639,6 +656,7 @@ class ChatController extends State<ChatPageWithRoom>
           readMarkerEventId.isNotEmpty &&
           readMarkerEventIndex == -1) {
         await timeline?.requestHistory(historyCount: _loadHistoryCount);
+        if (!mounted) return;
         readMarkerEventIndex = timeline!.events
             .filterByVisibleInGui(exceptionEventId: readMarkerEventId)
             .indexWhere((e) => e.eventId == readMarkerEventId);
@@ -646,24 +664,33 @@ class ChatController extends State<ChatPageWithRoom>
 
       if (readMarkerEventIndex > 1) {
         Logs().v('Scroll up to visible event', readMarkerEventId);
-        scrollToEventId(readMarkerEventId, null, highlightEvent: false);
+        await scrollToEventId(
+          readMarkerEventId,
+          null,
+          highlightEvent: false,
+          duration: const Duration(milliseconds: 1),
+        );
         return;
       } else if (readMarkerEventId.isNotEmpty && readMarkerEventIndex == -1) {
         _showScrollUpMaterialBanner(readMarkerEventId);
       }
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      binding.addPostFrameCallback((_) {
         if (scrollController.hasClients) {
           scrollController.jumpTo(scrollController.position.minScrollExtent);
         }
+        _finishInitialScroll();
       });
 
       setReadMarker();
-
-      if (!mounted) return;
+      await binding.endOfFrame;
     } catch (e, s) {
-      ErrorReporter(context, 'Unable to load timeline').onErrorCallback(e, s);
+      if (mounted) {
+        ErrorReporter(context, 'Unable to load timeline').onErrorCallback(e, s);
+      }
       rethrow;
+    } finally {
+      _finishInitialScroll();
     }
   }
 
@@ -1668,11 +1695,12 @@ class ChatController extends State<ChatPageWithRoom>
     return widgetBottom > viewportTop && widgetTop < viewportBottom;
   }
 
-  void scrollToEventId(
+  Future<void> scrollToEventId(
     String eventId,
     String? scrolledFromEventId, {
     bool highlightEvent = true,
     bool isRetry = false,
+    Duration? duration,
   }) async {
     final foundEvent = timeline!.events.firstWhereOrNull(
       (event) => event.eventId == eventId,
@@ -1720,14 +1748,15 @@ class ChatController extends State<ChatPageWithRoom>
       });
       await loadTimelineFuture;
       // print('Scrolling to $eventId (retry)');
-      WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
-        scrollToEventId(
-          eventId,
-          scrolledFromEventId,
-          highlightEvent: highlightEvent,
-          isRetry: true,
-        );
-      });
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      await scrollToEventId(
+        eventId,
+        scrolledFromEventId,
+        highlightEvent: highlightEvent,
+        isRetry: true,
+        duration: duration,
+      );
       return;
     }
     if (highlightEvent) {
@@ -1746,7 +1775,7 @@ class ChatController extends State<ChatPageWithRoom>
     }
     await scrollController.scrollToIndex(
       autoScrollIndexForEvent(eventIndex),
-      duration: FluffyThemes.animationDuration,
+      duration: duration ?? FluffyThemes.animationDuration,
       preferPosition: .middle,
     );
     _updateScrollController();

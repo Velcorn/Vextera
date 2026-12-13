@@ -576,14 +576,28 @@ class _ChatViewState extends State<ChatView> {
                       ),
                     ),
                   Positioned.fill(
-                    child: GestureDetector(
-                      onTap: controller.clearSingleSelectedEvent,
-                      child: ChatEventList(
-                        controller: controller,
-                        showThreadRoots: controller.showThreadRoots,
+                    // Let the timeline lay out and scroll before showing it.
+                    child: Opacity(
+                      opacity: controller.initialScrollDone ? 1 : 0,
+                      child: IgnorePointer(
+                        ignoring: !controller.initialScrollDone,
+                        child: GestureDetector(
+                          onTap: controller.clearSingleSelectedEvent,
+                          child: ChatEventList(
+                            controller: controller,
+                            showThreadRoots: controller.showThreadRoots,
+                          ),
+                        ),
                       ),
                     ),
                   ),
+
+                  if (!controller.initialScrollDone)
+                    const Positioned.fill(
+                      child: Center(
+                        child: CircularProgressIndicator.adaptive(),
+                      ),
+                    ),
 
                   if (floatingInputBar &&
                       controller.room.canSendDefaultMessages &&
