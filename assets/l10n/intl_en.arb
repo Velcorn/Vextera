@@ -3,6 +3,8 @@
     "sharedMediaTab": "Media",
     "sharedLinksTab": "Links",
     "sharedVoiceTab": "Voice",
+    "goToMessage": "Go to message",
+    "save": "Save",
     "chatAdminSettings": "Admin settings",
     "sharedMediaCount": "{count, plural, one{1 media item} other{{count} media}}",
     "@sharedMediaCount": {

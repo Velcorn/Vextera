@@ -42,9 +42,16 @@ class ImageViewerController extends State<ImageViewer> {
     allEvents = timeline == null
         ? [widget.event]
         : <Event>[
-            for (final event in timeline.events)
-              if (event.messageType == MessageTypes.Gallery &&
-                  event.eventId != widget.event.eventId) ...[
+            for (final event in timeline.events.where(
+              (event) =>
+                  event.eventId == widget.event.eventId ||
+                  !event.content.containsKey(
+                    'town.robin.msc3725.content_warning',
+                  ),
+            ))
+              if (event.eventId == widget.event.eventId)
+                widget.event
+              else if (event.messageType == MessageTypes.Gallery) ...[
                 for (final item in galleryItems(
                   event,
                 ).asMap().entries.toList().reversed)
@@ -57,11 +64,14 @@ class ImageViewerController extends State<ImageViewer> {
               ] else if (_isViewerMediaType(event.messageType))
                 event,
           ].reversed.toList();
-    var index = allEvents.indexWhere(
+    _index = allEvents.indexWhere(
       (event) => event.eventId == widget.event.eventId,
     );
-    if (index < 0) index = 0;
-    pageController = PageController(initialPage: index);
+    if (_index < 0) {
+      allEvents.insert(0, widget.event);
+      _index = 0;
+    }
+    pageController = PageController(initialPage: _index);
   }
 
   late final PageController pageController;
@@ -79,25 +89,23 @@ class ImageViewerController extends State<ImageViewer> {
     }
   }
 
-  void prevImage() async {
-    await pageController.previousPage(
+  void prevImage() {
+    pageController.previousPage(
       duration: FluffyThemes.animationDuration,
       curve: FluffyThemes.animationCurve,
     );
-    if (!mounted) return;
-    setState(() {});
   }
 
-  void nextImage() async {
-    await pageController.nextPage(
+  void nextImage() {
+    pageController.nextPage(
       duration: FluffyThemes.animationDuration,
       curve: FluffyThemes.animationCurve,
     );
-    if (!mounted) return;
-    setState(() {});
   }
 
-  int get _index => pageController.page?.toInt() ?? 0;
+  late int _index;
+
+  void onPageChanged(int index) => setState(() => _index = index);
 
   Event get currentEvent => allEvents[_index];
 

@@ -142,8 +142,9 @@ class ChatSearchFilesTab extends StatelessWidget {
 
 class ChatSearchFileTile extends StatelessWidget {
   final Event event;
+  final VoidCallback? onLongPress;
 
-  const ChatSearchFileTile({required this.event, super.key});
+  const ChatSearchFileTile({required this.event, this.onLongPress, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -169,6 +170,7 @@ class ChatSearchFileTile extends StatelessWidget {
         title: Text(filename, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text('$sizeString | $filetype'),
         onTap: () => event.saveFile(context),
+        onLongPress: onLongPress,
       ),
     );
   }

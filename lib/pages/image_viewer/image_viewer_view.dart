@@ -101,6 +101,7 @@ class _ImageViewerViewState extends State<ImageViewerView> {
                   // Apply the dynamic physics here
                   physics: _pageScrollPhysics,
                   controller: widget.controller.pageController,
+                  onPageChanged: widget.controller.onPageChanged,
                   itemCount: widget.controller.allEvents.length,
                   itemBuilder: (context, i) {
                     final event = widget.controller.allEvents[i];
@@ -111,7 +112,11 @@ class _ImageViewerViewState extends State<ImageViewerView> {
                           child: Center(
                             child: GestureDetector(
                               onTap: () {},
-                              child: EventVideoPlayer(event, widget.controller),
+                              child: event == widget.controller.currentEvent
+                                  ? EventVideoPlayer(event)
+                                  : event.hasThumbnail
+                                  ? MxcImage(event: event, isThumbnail: true)
+                                  : null,
                             ),
                           ),
                         );

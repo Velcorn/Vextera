@@ -9,7 +9,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:video_player/video_player.dart';
 
-import 'package:extera_next/pages/image_viewer/image_viewer.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:extera_next/utils/platform_infos.dart';
@@ -19,9 +18,8 @@ import '../../widgets/mxc_image.dart';
 
 class EventVideoPlayer extends StatefulWidget {
   final Event event;
-  final ImageViewerController ivController;
 
-  const EventVideoPlayer(this.event, this.ivController, {super.key});
+  const EventVideoPlayer(this.event, {super.key});
 
   @override
   EventVideoPlayerState createState() => EventVideoPlayerState();
@@ -53,6 +51,7 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
           onDownloadProgress: fileSize == null
               ? null
               : (progress) {
+                  if (!mounted) return;
                   final progressPercentage = progress / fileSize;
                   setState(() {
                     _downloadProgress = progressPercentage < 1
@@ -90,14 +89,15 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
         );
       }
 
+      if (!mounted) {
+        await videoPlayerController.dispose();
+        return;
+      }
       _videoPlayerController = videoPlayerController;
 
       await videoPlayerController.initialize();
 
-      if (widget.ivController.currentEvent.eventId != widget.event.eventId) {
-        dispose();
-        return;
-      }
+      if (!mounted) return;
 
       // Create a ChewieController on top.
       setState(() {
@@ -110,10 +110,12 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
         );
       });
     } on IOException catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(e.toLocalizedString(context))));
     } catch (e, s) {
+      if (!mounted) return;
       ErrorReporter(context, 'Unable to play video').onErrorCallback(e, s);
     }
   }
@@ -135,7 +137,7 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _downloadAction();
+      if (mounted) _downloadAction();
     });
   }
 

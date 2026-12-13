@@ -7,11 +7,13 @@ import 'package:extera_next/widgets/mxc_image.dart';
 class SharedMediaThumbnail extends StatelessWidget {
   final Event event;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final int extraCount;
 
   const SharedMediaThumbnail({
     required this.event,
     this.onTap,
+    this.onLongPress,
     this.extraCount = 0,
     super.key,
   });
@@ -95,10 +97,10 @@ class SharedMediaThumbnail extends StatelessWidget {
                 ),
               ),
             ),
-          if (onTap != null)
+          if (onTap != null || onLongPress != null)
             Material(
               type: MaterialType.transparency,
-              child: InkWell(onTap: onTap),
+              child: InkWell(onTap: onTap, onLongPress: onLongPress),
             ),
         ],
       ),

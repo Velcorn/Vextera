@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import 'package:extera_next/pages/chat_details/shared_media/shared_media_history
 import 'package:extera_next/pages/chat_details/shared_media/shared_media_thumbnail.dart';
 import 'package:extera_next/pages/chat_search/chat_search_files_tab.dart';
 import 'package:extera_next/pages/image_viewer/image_viewer.dart';
+import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/platform_infos.dart';
@@ -143,7 +146,8 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview> {
       showDialog(
         context: context,
         useRootNavigator: false,
-        builder: (_) => ImageViewer(event, outerContext: context),
+        builder: (_) =>
+            ImageViewer(event, outerContext: context, timeline: _timeline),
       );
     }
   }
@@ -183,6 +187,7 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview> {
                 key: ValueKey(event.eventId),
                 event: event,
                 onTap: () => _openMedia(event),
+                onLongPress: () => _showItemActions(context, event),
               );
             },
           ),
@@ -260,8 +265,11 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview> {
                     padding: const EdgeInsets.all(8),
                     sliver: SliverList.separated(
                       itemCount: files.length,
-                      itemBuilder: (context, index) =>
-                          ChatSearchFileTile(event: files[index]),
+                      itemBuilder: (context, index) => ChatSearchFileTile(
+                        event: files[index],
+                        onLongPress: () =>
+                            _showItemActions(context, files[index]),
+                      ),
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                     ),
                   ),
@@ -303,6 +311,85 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview> {
   }
 }
 
+enum _ItemAction { jump, save, share, copyLink, open }
+
+Future<void> _showItemActions(
+  BuildContext context,
+  Event event, {
+  Uri? link,
+}) async {
+  final l10n = L10n.of(context);
+  final action = await showAdaptiveBottomSheet<_ItemAction>(
+    context: context,
+    isScrollControlled: false,
+    builder: (context) => Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ItemActionTile(
+              _ItemAction.jump,
+              Icons.chat_outlined,
+              l10n.goToMessage,
+            ),
+            if (link == null) ...[
+              _ItemActionTile(
+                _ItemAction.save,
+                Icons.download_outlined,
+                l10n.save,
+              ),
+              _ItemActionTile(
+                _ItemAction.share,
+                Icons.adaptive.share_outlined,
+                l10n.share,
+              ),
+            ] else ...[
+              _ItemActionTile(
+                _ItemAction.copyLink,
+                Icons.copy_outlined,
+                l10n.copyLink,
+              ),
+              _ItemActionTile(_ItemAction.open, Icons.open_in_new, l10n.open),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+  if (!context.mounted) return;
+  switch (action) {
+    case _ItemAction.jump:
+      _jumpToMessage(context, event);
+    case _ItemAction.save:
+      event.saveFile(context);
+    case _ItemAction.share:
+      event.shareFile(context);
+    case _ItemAction.copyLink:
+      await Clipboard.setData(ClipboardData(text: link.toString()));
+    case _ItemAction.open:
+      UrlLauncher(context, link.toString()).launchUrl();
+    case null:
+      break;
+  }
+}
+
+class _ItemActionTile extends StatelessWidget {
+  final _ItemAction action;
+  final IconData icon;
+  final String label;
+
+  const _ItemActionTile(this.action, this.icon, this.label);
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icon),
+    title: Text(label),
+    onTap: () => Navigator.pop(context, action),
+  );
+}
+
 void _jumpToMessage(BuildContext context, Event event) {
   context.go(
     Uri(
@@ -341,7 +428,7 @@ class _SharedLinkTile extends StatelessWidget {
         style: theme.textTheme.bodySmall,
       ),
       onTap: () => UrlLauncher(context, link.url.toString()).launchUrl(),
-      onLongPress: () => _jumpToMessage(context, link.event),
+      onLongPress: () => _showItemActions(context, link.event, link: link.url),
     );
   }
 }
@@ -399,7 +486,7 @@ class _SharedVoiceTile extends StatelessWidget {
           subtitle: Text(_shortDate(context, event)),
           trailing: duration == null ? null : Text(duration),
           onTap: loading ? null : () => _toggle(context, player),
-          onLongPress: () => _jumpToMessage(context, event),
+          onLongPress: () => _showItemActions(context, event),
         );
       },
     );

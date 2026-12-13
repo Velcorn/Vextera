@@ -3,6 +3,8 @@
     "sharedMediaTab": "Медиа",
     "sharedLinksTab": "Ссылки",
     "sharedVoiceTab": "Голосовые",
+    "goToMessage": "Перейти к сообщению",
+    "save": "Сохранить",
     "chatAdminSettings": "Настройки администратора",
     "sharedMediaCount": "{count, plural, one{{count} медиафайл} few{{count} медиафайла} many{{count} медиафайлов} other{{count} медиафайла}}",
     "@sharedMediaCount": {

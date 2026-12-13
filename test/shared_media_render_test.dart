@@ -17,6 +17,8 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_details/chat_admin_settings.dart';
 import 'package:extera_next/pages/chat_details/chat_details.dart';
 import 'package:extera_next/pages/chat_details/shared_media/shared_media_page.dart';
+import 'package:extera_next/pages/chat_details/shared_media/shared_media_thumbnail.dart';
+import 'package:extera_next/pages/image_viewer/image_viewer.dart';
 import 'package:extera_next/pages/chat_list/chat_list_item.dart';
 import 'package:extera_next/utils/chat_drafts.dart';
 import 'package:extera_next/widgets/avatar.dart';
@@ -32,76 +34,7 @@ void main() {
   testWidgets('renders chat details and the shared-media overview', (
     tester,
   ) async {
-    tester.view.devicePixelRatio = _scale;
-    tester.view.physicalSize = const Size(1030, 2290);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-
-    SharedPreferences.setMockInitialValues({});
-    await AppSettings.init();
-    final thumbnails = (await tester.runAsync(_loadFixtures))!;
-    final database = _Database();
-    final client = _Client(database);
-    final room = _Room(client);
-    client.rooms.add(room);
-    database.events = _events(room, thumbnails);
-    addTearDown(client.onRoomState.close);
-    addTearDown(client.onSync.close);
-
-    final capture = GlobalKey();
-    final router = GoRouter(
-      initialLocation: '/rooms/$_roomId/details',
-      routes: [
-        GoRoute(
-          path: '/rooms/:roomId/details',
-          builder: (_, state) =>
-              ChatDetails(roomId: state.pathParameters['roomId']!),
-          routes: [
-            GoRoute(
-              path: 'media',
-              builder: (_, state) =>
-                  SharedMediaPage(roomId: state.pathParameters['roomId']!),
-            ),
-            GoRoute(
-              path: 'admin',
-              builder: (_, state) =>
-                  ChatAdminSettings(roomId: state.pathParameters['roomId']!),
-            ),
-          ],
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-    final audio = BackgroundAudioPlayerState();
-    addTearDown(audio.statusNotifier.dispose);
-    addTearDown(audio.trackNotifier.dispose);
-
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          Provider<MatrixState>.value(value: _Matrix(client)),
-          Provider<BackgroundAudioPlayerState>.value(value: audio),
-        ],
-        child: RepaintBoundary(
-          key: capture,
-          child: Builder(
-            builder: (context) => MaterialApp.router(
-              debugShowCheckedModeBanner: false,
-              theme: FluffyThemes.buildTheme(context, Brightness.dark),
-              localizationsDelegates: L10n.localizationsDelegates,
-              routerConfig: router,
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.runAsync(() async {
-      await Future.wait([
-        for (final bytes in thumbnails)
-          precacheImage(MemoryImage(bytes), capture.currentContext!),
-      ]);
-    });
-    await tester.pumpAndSettle();
+    final (room, client, router, capture) = await _pumpSharedMedia(tester);
     expect(find.text('8 media · 1 file · 5 links'), findsOneWidget);
     expect(find.text('+3'), findsOneWidget);
     expect(find.text('Threads'), findsNothing);
@@ -157,6 +90,70 @@ void main() {
     expect(find.widgetWithText(TextButton, 'Load more…'), findsNothing);
   });
 
+  testWidgets('long press shows actions for each shared item type', (
+    tester,
+  ) async {
+    final (_, _, router, capture) = await _pumpSharedMedia(
+      tester,
+      openMedia: true,
+    );
+
+    for (final (tab, target) in [
+      ('Media', find.byType(SharedMediaThumbnail).first),
+      ('Files', find.text('Packing list.pdf')),
+      ('Links', find.text('openstreetmap.org')),
+      ('Voice', find.text('Alex Rivera')),
+    ]) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      await tester.longPress(target);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Go to message'), findsOneWidget);
+      if (tab == 'Links') {
+        expect(find.text('Copy link'), findsOneWidget);
+        expect(find.text('Open'), findsOneWidget);
+      } else {
+        expect(find.text('Save'), findsOneWidget);
+        expect(find.text('Share'), findsOneWidget);
+      }
+      if (tab == 'Media') await _save(tester, capture, 'long_press_sheet');
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Go to message'), findsNothing);
+    }
+  });
+
+  testWidgets('tapping shared media opens a viewer with a swipeable timeline', (
+    tester,
+  ) async {
+    await _pumpSharedMedia(tester, openMedia: true);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SharedMediaPage),
+        matching: find.byKey(const ValueKey('media-4')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final viewer = find.byType(ImageViewer);
+    expect(tester.widget<ImageViewer>(viewer).timeline, isA<RoomTimeline>());
+    final controller = tester.state<ImageViewerController>(viewer);
+    expect(controller.currentEvent.eventId, 'media-4');
+    expect(
+      controller.allEvents.map((event) => event.eventId),
+      contains('media-1'),
+    );
+
+    await tester.drag(
+      find.descendant(of: viewer, matching: find.byType(PageView)),
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.currentEvent.eventId, 'media-3');
+  });
+
   testWidgets('refreshes a DM avatar when partner state arrives outside sync', (
     tester,
   ) async {
@@ -190,6 +187,83 @@ void main() {
       Uri.parse(url),
     );
   });
+}
+
+Future<(_Room, _Client, GoRouter, GlobalKey)> _pumpSharedMedia(
+  WidgetTester tester, {
+  bool openMedia = false,
+}) async {
+  tester.view.devicePixelRatio = _scale;
+  tester.view.physicalSize = const Size(1030, 2290);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+
+  SharedPreferences.setMockInitialValues({});
+  await AppSettings.init();
+  final thumbnails = (await tester.runAsync(_loadFixtures))!;
+  final database = _Database();
+  final client = _Client(database);
+  final room = _Room(client);
+  client.rooms.add(room);
+  database.events = _events(room, thumbnails);
+  addTearDown(client.onRoomState.close);
+  addTearDown(client.onSync.close);
+
+  final capture = GlobalKey();
+  final router = GoRouter(
+    initialLocation: '/rooms/$_roomId/details${openMedia ? '/media' : ''}',
+    routes: [
+      GoRoute(
+        path: '/rooms/:roomId/details',
+        builder: (_, state) =>
+            ChatDetails(roomId: state.pathParameters['roomId']!),
+        routes: [
+          GoRoute(
+            path: 'media',
+            builder: (_, state) =>
+                SharedMediaPage(roomId: state.pathParameters['roomId']!),
+          ),
+          GoRoute(
+            path: 'admin',
+            builder: (_, state) =>
+                ChatAdminSettings(roomId: state.pathParameters['roomId']!),
+          ),
+        ],
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  final audio = BackgroundAudioPlayerState();
+  addTearDown(audio.statusNotifier.dispose);
+  addTearDown(audio.trackNotifier.dispose);
+
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<MatrixState>.value(value: _Matrix(client)),
+        Provider<BackgroundAudioPlayerState>.value(value: audio),
+      ],
+      child: RepaintBoundary(
+        key: capture,
+        child: Builder(
+          builder: (context) => MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: FluffyThemes.buildTheme(context, Brightness.dark),
+            localizationsDelegates: L10n.localizationsDelegates,
+            routerConfig: router,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.runAsync(() async {
+    await Future.wait([
+      for (final bytes in thumbnails)
+        precacheImage(MemoryImage(bytes), capture.currentContext!),
+    ]);
+  });
+  await tester.pumpAndSettle();
+  return (room, client, router, capture);
 }
 
 class _Database extends Fake implements DatabaseApi {
