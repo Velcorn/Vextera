@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_details/shared_media/shared_media_history.dart';
+import 'package:extera_next/pages/chat_details/shared_media/shared_media_index.dart';
 import 'package:extera_next/pages/chat_details/shared_media/shared_media_thumbnail.dart';
 import 'package:extera_next/pages/chat_search/chat_search_files_tab.dart';
 import 'package:extera_next/pages/image_viewer/image_viewer.dart';
@@ -48,66 +50,120 @@ class _SharedMediaOverview extends StatefulWidget {
   State<_SharedMediaOverview> createState() => _SharedMediaOverviewState();
 }
 
-class _SharedMediaOverviewState extends State<_SharedMediaOverview> {
-  RoomTimeline? _timeline;
+class _SharedMediaOverviewState extends State<_SharedMediaOverview>
+    with SingleTickerProviderStateMixin {
+  static const _maxEmptyPages = 5;
+
+  late final _index = SharedMediaIndex(widget.room);
+  late final _tabs = TabController(length: 4, vsync: this);
+  final _scroll = List.generate(4, (_) => ScrollController());
   SharedMediaResults? _results;
+  int _activeTab = 0;
+  int _emptyPages = 0;
   bool _loading = false;
-  bool _hasMore = false;
+  bool _caughtUp = false;
   bool _loadFailed = false;
+
+  bool get _canAutoLoad =>
+      _caughtUp && !_loading && !_loadFailed && !_index.reachedStart;
 
   @override
   void initState() {
     super.initState();
+    _tabs.addListener(_onTabChanged);
     _loadMore();
   }
 
   @override
   void dispose() {
-    _timeline?.cancelSubscriptions();
+    _tabs.dispose();
+    for (final controller in _scroll) {
+      controller.dispose();
+    }
     super.dispose();
+  }
+
+  int _activeCount() =>
+      (switch (_activeTab) {
+        0 => _results?.media.length,
+        1 => _results?.files.length,
+        2 => _results?.links.length,
+        _ => _results?.voice.length,
+      }) ??
+      0;
+
+  void _onTabChanged() {
+    if (_activeTab == _tabs.index) return;
+    _activeTab = _tabs.index;
+    _emptyPages = 0;
+    WidgetsBinding.instance.addPostFrameCallback(_fillViewport);
+  }
+
+  void _fillViewport(Duration _) {
+    if (!mounted || !_canAutoLoad || _emptyPages >= _maxEmptyPages) return;
+    final controller = _scroll[_activeTab];
+    if (controller.hasClients && controller.position.extentAfter == 0) {
+      _loadMore();
+    }
+  }
+
+  bool _onScroll(int tab, ScrollNotification notification) {
+    if (tab != _activeTab || notification.depth != 0) return false;
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      _emptyPages = 0;
+    } else if (notification is UserScrollNotification &&
+        notification.direction != ScrollDirection.idle) {
+      _emptyPages = 0;
+    }
+    if (_canAutoLoad &&
+        _emptyPages < _maxEmptyPages &&
+        notification.metrics.extentAfter < 600) {
+      WidgetsBinding.instance.addPostFrameCallback(_loadNearEnd);
+    }
+    return false;
+  }
+
+  void _loadNearEnd(Duration _) {
+    if (!mounted || !_canAutoLoad || _emptyPages >= _maxEmptyPages) return;
+    final controller = _scroll[_activeTab];
+    if (controller.hasClients && controller.position.extentAfter < 600) {
+      _loadMore();
+    }
   }
 
   Future<void> _loadMore() async {
     if (_loading) return;
+    final loadingOlder = _caughtUp;
     setState(() {
       _loading = true;
       _loadFailed = false;
     });
     try {
-      final current = _timeline;
-      final timeline =
-          current ?? await widget.room.getTimeline(limit: sharedMediaPageSize);
-      if (!mounted) {
-        if (current == null) timeline.cancelSubscriptions();
-        return;
+      if (loadingOlder) {
+        await _index.loadOlder();
+      } else {
+        await _index.load();
+        if (!mounted) return;
+        setState(() => _results = SharedMediaResults(_index.events));
+        await _index.catchUp();
+        _caughtUp = true;
       }
-      _timeline = timeline;
-      var madeProgress = true;
-      if (current != null) {
-        final count = timeline.events.length;
-        final oldestId = timeline.events.lastOrNull?.eventId;
-        final roomBatch = widget.room.prev_batch;
-        final timelineBatch = timeline.chunk.prevBatch;
-        await timeline.requestHistory(historyCount: sharedMediaPageSize);
-        madeProgress =
-            timeline.events.length != count ||
-            timeline.events.lastOrNull?.eventId != oldestId ||
-            widget.room.prev_batch != roomBatch ||
-            timeline.chunk.prevBatch != timelineBatch;
-      }
-      if (!mounted) return;
-      setState(() {
-        _results = SharedMediaResults(timeline.events);
-        _hasMore = madeProgress && timeline.canRequestHistory;
-        _loading = false;
-      });
     } catch (error, stack) {
       Logs().w('Unable to load shared media history', error, stack);
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _loadFailed = true;
-      });
+      _loadFailed = true;
+    } finally {
+      if (mounted) {
+        setState(() {
+          final before = _activeCount();
+          if (_results != null) _results = SharedMediaResults(_index.events);
+          if (loadingOlder && !_loadFailed) {
+            _emptyPages = _activeCount() > before ? 0 : _emptyPages + 1;
+          }
+          _loading = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback(_fillViewport);
+      }
     }
   }
 
@@ -121,16 +177,14 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview> {
         ),
       );
     }
-    if (!_loadFailed && !_hasMore) return const SizedBox.shrink();
+    if (!_loadFailed) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Center(
         child: TextButton.icon(
           onPressed: _loadMore,
-          icon: Icon(
-            _loadFailed ? Icons.refresh : Icons.arrow_downward_outlined,
-          ),
-          label: Text(_loadFailed ? l10n.retry : l10n.loadMore),
+          icon: const Icon(Icons.refresh),
+          label: Text(l10n.retry),
         ),
       ),
     );
@@ -146,8 +200,11 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview> {
       showDialog(
         context: context,
         useRootNavigator: false,
-        builder: (_) =>
-            ImageViewer(event, outerContext: context, timeline: _timeline),
+        builder: (_) => ImageViewer(
+          event,
+          outerContext: context,
+          mediaEvents: _results?.media,
+        ),
       );
     }
   }
@@ -197,30 +254,36 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview> {
   }
 
   Widget _tab({
+    required int index,
     required String storageKey,
     required IconData icon,
     required int count,
     required List<Widget> slivers,
   }) {
-    return CustomScrollView(
-      key: PageStorageKey(storageKey),
-      slivers: [
-        if (count == 0 && _results != null)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 48, 16, 12),
-              child: Column(
-                children: [
-                  Icon(icon, size: 48),
-                  const SizedBox(height: 8),
-                  Text(L10n.of(context).nothingFound),
-                ],
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) => _onScroll(index, notification),
+      child: CustomScrollView(
+        key: PageStorageKey(storageKey),
+        controller: _scroll[index],
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (count == 0 && _results != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 48, 16, 12),
+                child: Column(
+                  children: [
+                    Icon(icon, size: 48),
+                    const SizedBox(height: 8),
+                    Text(L10n.of(context).nothingFound),
+                  ],
+                ),
               ),
             ),
-          ),
-        ...slivers,
-        SliverToBoxAdapter(child: _footer(context)),
-      ],
+          ...slivers,
+          SliverToBoxAdapter(child: _footer(context)),
+        ],
+      ),
     );
   }
 
@@ -231,80 +294,83 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview> {
     final files = _results?.files ?? const <Event>[];
     final links = _results?.links ?? const <SharedLink>[];
     final voice = _results?.voice ?? const <Event>[];
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(l10n.sharedMediaTitle),
-          bottom: TabBar(
-            tabs: [
-              Tab(text: l10n.sharedMediaTab),
-              Tab(text: l10n.files),
-              Tab(text: l10n.sharedLinksTab),
-              Tab(text: l10n.sharedVoiceTab),
-            ],
-          ),
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.sharedMediaTitle),
+        bottom: TabBar(
+          controller: _tabs,
+          tabs: [
+            Tab(text: l10n.sharedMediaTab),
+            Tab(text: l10n.files),
+            Tab(text: l10n.sharedLinksTab),
+            Tab(text: l10n.sharedVoiceTab),
+          ],
         ),
-        body: MaxWidthBody(
-          withScrolling: false,
-          withoutVerticalPadding: true,
-          child: TabBarView(
-            children: [
-              _tab(
-                storageKey: 'media',
-                icon: Icons.photo_outlined,
-                count: media.length,
-                slivers: _mediaSlivers(context, media),
-              ),
-              _tab(
-                storageKey: 'files',
-                icon: Icons.file_present_outlined,
-                count: files.length,
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.all(8),
-                    sliver: SliverList.separated(
-                      itemCount: files.length,
-                      itemBuilder: (context, index) => ChatSearchFileTile(
-                        event: files[index],
-                        onLongPress: () =>
-                            _showItemActions(context, files[index]),
-                      ),
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      ),
+      body: MaxWidthBody(
+        withScrolling: false,
+        withoutVerticalPadding: true,
+        child: TabBarView(
+          controller: _tabs,
+          children: [
+            _tab(
+              index: 0,
+              storageKey: 'media',
+              icon: Icons.photo_outlined,
+              count: media.length,
+              slivers: _mediaSlivers(context, media),
+            ),
+            _tab(
+              index: 1,
+              storageKey: 'files',
+              icon: Icons.file_present_outlined,
+              count: files.length,
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.all(8),
+                  sliver: SliverList.separated(
+                    itemCount: files.length,
+                    itemBuilder: (context, index) => ChatSearchFileTile(
+                      event: files[index],
+                      onLongPress: () =>
+                          _showItemActions(context, files[index]),
                     ),
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                   ),
-                ],
-              ),
-              _tab(
-                storageKey: 'links',
-                icon: Icons.link,
-                count: links.length,
-                slivers: [
-                  SliverList.separated(
-                    itemCount: links.length,
-                    itemBuilder: (context, index) =>
-                        _SharedLinkTile(link: links[index]),
-                    separatorBuilder: (_, _) =>
-                        const Divider(height: 1, indent: 72),
-                  ),
-                ],
-              ),
-              _tab(
-                storageKey: 'voice',
-                icon: Icons.mic_none_outlined,
-                count: voice.length,
-                slivers: [
-                  SliverList.separated(
-                    itemCount: voice.length,
-                    itemBuilder: (context, index) =>
-                        _SharedVoiceTile(event: voice[index]),
-                    separatorBuilder: (_, _) =>
-                        const Divider(height: 1, indent: 72),
-                  ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+            _tab(
+              index: 2,
+              storageKey: 'links',
+              icon: Icons.link,
+              count: links.length,
+              slivers: [
+                SliverList.separated(
+                  itemCount: links.length,
+                  itemBuilder: (context, index) =>
+                      _SharedLinkTile(link: links[index]),
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, indent: 72),
+                ),
+              ],
+            ),
+            _tab(
+              index: 3,
+              storageKey: 'voice',
+              icon: Icons.mic_none_outlined,
+              count: voice.length,
+              slivers: [
+                SliverList.separated(
+                  itemCount: voice.length,
+                  itemBuilder: (context, index) =>
+                      _SharedVoiceTile(event: voice[index]),
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, indent: 72),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

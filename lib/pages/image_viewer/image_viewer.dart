@@ -19,12 +19,14 @@ bool _isViewerMediaType(String msgType) =>
 class ImageViewer extends StatefulWidget {
   final Event event;
   final Timeline? timeline;
+  final List<Event>? mediaEvents;
   final BuildContext outerContext;
 
   const ImageViewer(
     this.event, {
     required this.outerContext,
     this.timeline,
+    this.mediaEvents,
     super.key,
   });
 
@@ -38,11 +40,11 @@ class ImageViewerController extends State<ImageViewer> {
   @override
   void initState() {
     super.initState();
-    final timeline = widget.timeline;
-    allEvents = timeline == null
+    final events = widget.mediaEvents ?? widget.timeline?.events;
+    allEvents = events == null
         ? [widget.event]
         : <Event>[
-            for (final event in timeline.events.where(
+            for (final event in events.where(
               (event) =>
                   event.eventId == widget.event.eventId ||
                   !event.content.containsKey(

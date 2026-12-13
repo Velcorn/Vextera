@@ -10,12 +10,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_details/chat_admin_settings.dart';
 import 'package:extera_next/pages/chat_details/chat_details.dart';
+import 'package:extera_next/pages/chat_details/shared_media/shared_media_index.dart';
 import 'package:extera_next/pages/chat_details/shared_media/shared_media_page.dart';
 import 'package:extera_next/pages/chat_details/shared_media/shared_media_thumbnail.dart';
 import 'package:extera_next/pages/image_viewer/image_viewer.dart';
@@ -31,6 +33,81 @@ const _alex = '@alex:example.org';
 const _jo = '@jo:example.org';
 
 void main() {
+  test(
+    'restores the older cursor and persists redactions across opens',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('shared_media');
+      final path = '${directory.path}/index.sqlite';
+      addTearDown(() => directory.delete(recursive: true));
+
+      final factory = databaseFactoryFfiNoIsolate;
+      var db = await factory.openDatabase(path);
+      final firstRoom = _Room(
+        _Client(MatrixSdkDatabase.buildWithoutOpen('index-test', database: db)),
+      );
+      final voice = _voice(firstRoom, 10, _alex, 23000);
+      firstRoom.searchPages[null] = (
+        events: [voice],
+        nextBatch: 'older',
+        searchedUntil: voice.originServerTs,
+      );
+      final first = SharedMediaIndex(firstRoom);
+      await first.load();
+      await first.catchUp();
+      await db.close();
+
+      db = await factory.openDatabase(path);
+      addTearDown(db.close);
+      final room = _Room(
+        _Client(MatrixSdkDatabase.buildWithoutOpen('index-test', database: db)),
+      );
+      final redaction = Event(
+        room: room,
+        eventId: 'redaction',
+        senderId: _alex,
+        type: EventTypes.Redaction,
+        originServerTs: voice.originServerTs.add(const Duration(days: 1)),
+        content: {'redacts': voice.eventId},
+      );
+      final olderVoice = _voice(room, 20, _jo, 62000);
+      room.searchPages.addAll({
+        null: (
+          events: [redaction],
+          nextBatch: 'catch-up',
+          searchedUntil: voice.originServerTs,
+        ),
+      });
+
+      final restored = SharedMediaIndex(room);
+      await restored.load();
+      expect(restored.events.single.eventId, voice.eventId);
+      expect(restored.events.single.room, same(room));
+      await restored.catchUp();
+      expect(restored.events, isEmpty);
+      expect(room.searchBatches, [null]);
+
+      final reopenedRoom = _Room(room.client);
+      reopenedRoom.searchPages['older'] = (
+        events: [voice, olderVoice],
+        nextBatch: null,
+        searchedUntil: olderVoice.originServerTs,
+      );
+      final reopened = SharedMediaIndex(reopenedRoom);
+      await reopened.load();
+      await reopened.loadOlder();
+      await reopened.loadOlder();
+      expect(reopenedRoom.searchBatches, ['older']);
+      expect(reopened.events.single.eventId, olderVoice.eventId);
+      expect(reopened.reachedStart, isTrue);
+
+      await SharedMediaIndex.clearDatabase(db);
+      final cleared = SharedMediaIndex(reopenedRoom);
+      await cleared.load();
+      expect(cleared.events, isEmpty);
+      expect(cleared.reachedStart, isFalse);
+    },
+  );
+
   testWidgets('renders chat details and the shared-media overview', (
     tester,
   ) async {
@@ -84,8 +161,6 @@ void main() {
     expect(find.text('0:23'), findsOneWidget);
     await _save(tester, capture, 'overview_voice');
 
-    await tester.tap(find.widgetWithText(TextButton, 'Load more…'));
-    await tester.pumpAndSettle();
     expect(find.text('1:02'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Load more…'), findsNothing);
   });
@@ -125,9 +200,7 @@ void main() {
     }
   });
 
-  testWidgets('tapping shared media opens a viewer with a swipeable timeline', (
-    tester,
-  ) async {
+  testWidgets('tapping shared media opens a swipeable viewer', (tester) async {
     await _pumpSharedMedia(tester, openMedia: true);
     await tester.tap(
       find.descendant(
@@ -138,7 +211,6 @@ void main() {
     await tester.pumpAndSettle();
 
     final viewer = find.byType(ImageViewer);
-    expect(tester.widget<ImageViewer>(viewer).timeline, isA<RoomTimeline>());
     final controller = tester.state<ImageViewerController>(viewer);
     expect(controller.currentEvent.eventId, 'media-4');
     expect(
@@ -330,6 +402,9 @@ class _DirectRoom extends Room {
 }
 
 class _Room extends Room {
+  final searchPages = <String?, _SearchPage>{};
+  final searchBatches = <String?>[];
+
   _Room(Client client)
     : super(
         id: _roomId,
@@ -365,17 +440,42 @@ class _Room extends Room {
   }
 
   @override
-  Future<RoomTimeline> getTimeline({
-    void Function(int index)? onChange,
-    void Function(int index)? onRemove,
-    void Function(int insertID)? onInsert,
-    void Function()? onNewEvent,
-    void Function()? onUpdate,
-    String? eventContextId,
-    int? limit = Room.defaultHistoryCount,
-  }) async =>
-      _Timeline(this, await client.database.getEventList(this, limit: limit));
+  Future<_SearchPage> searchEvents({
+    String? searchTerm,
+    bool Function(Event)? searchFunc,
+    String? nextBatch,
+    int limit = 1000,
+    Set<String> includeEventTypes = const {
+      EventTypes.Message,
+      EventTypes.Encrypted,
+    },
+  }) async {
+    searchBatches.add(nextBatch);
+    final mockPage = searchPages[nextBatch];
+    final events =
+        mockPage?.events ??
+        (nextBatch == null
+            ? await client.database.getEventList(this, limit: limit)
+            : [_voice(this, 20, _jo, 62000)]);
+    return (
+      events: events
+          .where((event) => includeEventTypes.contains(event.type))
+          .where(searchFunc!)
+          .toList(),
+      nextBatch: mockPage == null
+          ? (nextBatch == null ? 'older' : null)
+          : mockPage.nextBatch,
+      searchedUntil:
+          mockPage?.searchedUntil ?? events.lastOrNull?.originServerTs,
+    );
+  }
 }
+
+typedef _SearchPage = ({
+  List<Event> events,
+  String? nextBatch,
+  DateTime? searchedUntil,
+});
 
 StrippedStateEvent _state(
   String type,
@@ -387,34 +487,6 @@ StrippedStateEvent _state(
   stateKey: key,
   senderId: _alex,
 );
-
-class _Timeline extends Fake implements RoomTimeline {
-  @override
-  final Room room;
-  @override
-  final TimelineChunk chunk;
-
-  _Timeline(this.room, List<Event> events)
-    : chunk = TimelineChunk(events: events);
-
-  @override
-  List<Event> get events => chunk.events;
-
-  @override
-  bool canRequestHistory = true;
-
-  @override
-  Future<void> requestHistory({
-    int historyCount = Room.defaultHistoryCount,
-    StateFilter? filter,
-  }) async {
-    events.add(_voice(room, 20, _jo, 62000));
-    canRequestHistory = false;
-  }
-
-  @override
-  void cancelSubscriptions() {}
-}
 
 class _MediaEvent extends Event {
   final Uint8List thumbnail;

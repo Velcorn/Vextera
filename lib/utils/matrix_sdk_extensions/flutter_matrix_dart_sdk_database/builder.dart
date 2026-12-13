@@ -15,6 +15,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:universal_html/html.dart' as html;
 
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat_details/shared_media/shared_media_index.dart';
 import 'package:extera_next/utils/client_manager.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 
@@ -178,13 +179,29 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
 
   await _ensureIncrementalAutoVacuum(database);
 
-  return await MatrixSdkDatabase.init(
+  final matrixDatabase = _VexteraDatabase(
     clientName,
-    database: database,
-    maxFileSize: 1000 * 1000 * 10,
-    fileStorageLocation: fileStorageLocation?.uri,
-    deleteFilesAfterDuration: const Duration(days: 30),
+    database,
+    fileStorageLocation?.uri,
   );
+  await matrixDatabase.open();
+  return matrixDatabase;
+}
+
+class _VexteraDatabase extends MatrixSdkDatabase {
+  _VexteraDatabase(super.name, Database database, Uri? fileStorageLocation)
+    : super.buildWithoutOpen(
+        database: database,
+        maxFileSize: 1000 * 1000 * 10,
+        fileStorageLocation: fileStorageLocation,
+        deleteFilesAfterDuration: const Duration(days: 30),
+      );
+
+  @override
+  Future<void> clear() async {
+    await SharedMediaIndex.clearDatabase(database!);
+    await super.clear();
+  }
 }
 
 Future<String> _getDatabasePath(String clientName) async {
