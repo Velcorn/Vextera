@@ -8,15 +8,42 @@ Use it at your own risk.
 
 Vextera includes everything Extera has, plus these changes:
 
-- Optional unified chat list with account avatars, plus account switching in Settings.
+**Chat list and navigation**
+- Optional unified chat list across all accounts, titled with the app name.
+  Switch accounts from Settings without leaving it; drafts are kept per account.
 - Bottom navigation for search and settings, with the spaces rail hidden in
-  column mode. The chat list also has a new-chat button in the app bar and a
-  contextual mark-all-read button.
+  column mode. New-chat button in the app bar and a contextual mark-all-read button.
+- Unread options: start in the Unread tab, or hide it when empty.
+- Draft badges on chats with unsent text.
+- Quick switcher for recent chats: Ctrl+K on desktop, swipe up on the input bar on mobile.
+
+**Bridged chats (Telegram, WhatsApp, Signal, ...)**
+- Small bridge badge on chat avatars and bridge details in message info.
 - A setting to mute notifications from bridged chats.
-- Keyboard navigation for composer suggestions and an option to hide the emoji and sticker button.
+- Read receipts that work with bridges: a reaction or reply from the other
+  person counts as read, which fixes the stuck single check in Telegram chats.
+
+**Messaging**
+- Double tap your own message to edit it.
+- Emoji autocomplete also matches short names. Composer suggestions work with the keyboard.
+- Option to hide the emoji and sticker button.
+- Telegram-style "Media, links & files" overview in chat details, and a
+  trimmed chat details page (admin items grouped, unused ones hidden in bridged chats).
+- Voice message recording on Linux and Windows.
+
+**Settings and look**
+- Search in Settings.
 - Dracula and Dracula AMOLED themes.
-- Vextera branding, an optional minimal Android launcher icon, a line
-  notification icon, and in-app source and changelog links to GitHub.
+
+**Linux and Android**
+- Inline video playback on Linux (media_kit/mpv) and saving several files at once.
+- Arch Linux package in a pacman repository.
+- ARM64-only Android APK for a smaller download.
+
+**Branding**
+- Vextera name and logo, an optional minimal Android launcher icon, a line
+  notification icon, a Vextera downloads folder, and in-app source and
+  changelog links to GitHub.
 
 ## Install
 
