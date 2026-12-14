@@ -96,6 +96,7 @@ class ChatEventList extends StatelessWidget {
               (e) => e.eventId == event.eventId,
             ),
             selectable:
+                !PlatformInfos.isMobile ||
                 controller.selectedEvents.isNotEmpty ||
                 controller.selectedEventId == event.eventId,
             timeline: timeline,

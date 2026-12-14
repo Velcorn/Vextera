@@ -1,5 +1,3 @@
-import 'package:flutter/services.dart';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -22,6 +20,7 @@ import 'package:extera_next/widgets/member_actions_popup_menu_button.dart';
 import '../../../config/app_config.dart';
 import '../../../utils/matrix_sdk_extensions/event_forwarded.dart';
 import 'message_content.dart';
+import 'message_gestures.dart';
 import 'message_reactions.dart';
 import 'read_receipt_avatars.dart';
 import 'read_receipt_style.dart';
@@ -482,15 +481,13 @@ class _MessageModernState extends State<MessageModern> {
                               ),
                               const SizedBox(height: 4),
                             ],
-                            GestureDetector(
-                              onTapDown: (details) =>
-                                  _tapPosition = details.globalPosition,
-                              onLongPress: widget.longPressSelect
-                                  ? null
-                                  : () {
-                                      HapticFeedback.heavyImpact();
-                                      widget.onSelect(event, _tapPosition);
-                                    },
+                            MessageGestures(
+                              enableSelection:
+                                  widget.selectable && !PlatformInfos.isMobile,
+                              selectionMode: widget.longPressSelect,
+                              onSelect: (position) =>
+                                  widget.onSelect(event, position),
+                              onTap: _handleQuickActionTap,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
@@ -574,7 +571,9 @@ class _MessageModernState extends State<MessageModern> {
                                     contentWarning: contentWarning,
                                     layout: .modern,
                                     borderRadius: BorderRadius.zero,
-                                    selectable: widget.selectable,
+                                    selectable:
+                                        widget.selectable &&
+                                        PlatformInfos.isMobile,
                                     nextEventSameSender: nextEventSameSender,
                                     previousEventSameSender:
                                         previousEventSameSender,

@@ -28,6 +28,7 @@ import '../../../utils/matrix_sdk_extensions/event_forwarded.dart';
 import '../../../utils/url_launcher.dart';
 import 'gallery_content.dart';
 import 'message_content.dart';
+import 'message_gestures.dart';
 import 'message_reactions.dart';
 import 'read_receipt_avatars.dart';
 import 'read_receipt_style.dart';
@@ -715,29 +716,13 @@ class _MessageBubbleState extends State<MessageBubble> {
                       Container(
                         alignment: alignment,
                         padding: const EdgeInsets.only(left: 6),
-                        child: GestureDetector(
-                          onTapDown: (details) =>
-                              _tapPosition = details.globalPosition,
-                          onLongPress: widget.longPressSelect
-                              ? null
-                              : () {
-                                  HapticFeedback.heavyImpact();
-                                  widget.onSelect(event, _tapPosition);
-                                },
-                          onTap: widget.longPressSelect
-                              ? () {
-                                  HapticFeedback.heavyImpact();
-                                  widget.onSelect(event, _tapPosition);
-                                }
-                              : () {
-                                  if (PlatformInfos.isMobile) {
-                                    _handleQuickActionTap();
-                                  }
-                                },
-                          onSecondaryTapDown: (details) =>
-                              _tapPosition = details.globalPosition,
-                          onSecondaryTap: () =>
-                              widget.onSelect(event, _tapPosition),
+                        child: MessageGestures(
+                          enableSelection:
+                              widget.selectable && !PlatformInfos.isMobile,
+                          selectionMode: widget.longPressSelect,
+                          onSelect: (position) =>
+                              widget.onSelect(event, position),
+                          onTap: _handleQuickActionTap,
                           child: Material(
                             color: noBubble
                                 ? Colors.transparent
@@ -844,7 +829,9 @@ class _MessageBubbleState extends State<MessageBubble> {
                                                     previousEventSameSender,
                                                 isLeftAligned: isLeftAligned,
                                                 layout: .bubbles,
-                                                selectable: widget.selectable,
+                                                selectable:
+                                                    widget.selectable &&
+                                                    PlatformInfos.isMobile,
                                                 trailingSpan: useInlineStatus
                                                     ? inlineStatusPlaceholder
                                                     : null,
