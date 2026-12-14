@@ -66,7 +66,9 @@ class ChatListView extends StatelessWidget {
               excludeFromSemantics: true,
               behavior: HitTestBehavior.translucent,
               child: Scaffold(
-                drawer: controller.showNavigationRail
+                drawer:
+                    controller.showNavigationRail ||
+                        controller.bottomNavigationActions
                     ? null
                     : ExteraDrawer(
                         activeSpaceId: controller.activeSpaceId,

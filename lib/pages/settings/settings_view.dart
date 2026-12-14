@@ -65,7 +65,9 @@ class SettingsView extends StatelessWidget {
         Expanded(
           child: Scaffold(
             drawer:
-                showNavigationRail || AppSettings.displayNavigationRail.value
+                showNavigationRail ||
+                    AppSettings.displayNavigationRail.value ||
+                    AppSettings.bottomNavigationActions.value
                 ? null
                 : ExteraDrawer(
                     activeSpaceId: null,
