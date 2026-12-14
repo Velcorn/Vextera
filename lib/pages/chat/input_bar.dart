@@ -172,7 +172,6 @@ class InputBar extends StatelessWidget {
           'type': 'emoji',
           'emoji': emoji.emoji.char,
           'label': emoji.emoji.name,
-          'current_word': ':$emoteSearch',
         });
         if (ret.length > maxResults) {
           break;
@@ -395,8 +394,8 @@ class InputBar extends StatelessWidget {
     if (suggestion['type'] == 'emoji') {
       insertText = '${suggestion['emoji']!} ';
       startText = replaceText.replaceAllMapped(
-        suggestion['current_word']!,
-        (Match m) => insertText,
+        RegExp(r'(\s|^):(?:[-\w]+~)?[-\w]+$', unicode: true),
+        (Match m) => '${m[1]}$insertText',
       );
     }
     if (suggestion['type'] == 'emote') {
@@ -445,6 +444,7 @@ class InputBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    ValueNotifier<int>? highlight;
     return Autocomplete<Map<String, String?>>(
       key: Key('chat_input_field'),
       focusNode: focusNode,
@@ -454,8 +454,12 @@ class InputBar extends StatelessWidget {
           Focus(
             canRequestFocus: false,
             skipTraversal: true,
-            onKeyEvent: (node, event) =>
-                _handleSuggestionKey(node.context!, event, onFieldSubmitted),
+            onKeyEvent: (node, event) => _handleSuggestionKey(
+              node.context!,
+              event,
+              onFieldSubmitted,
+              highlight?.value,
+            ),
             child: TextField(
               controller: controller,
               focusNode: focusNode,
@@ -508,6 +512,9 @@ class InputBar extends StatelessWidget {
             ),
           ),
       optionsViewBuilder: (c, onSelected, s) {
+        highlight = c
+            .getInheritedWidgetOfExactType<AutocompleteHighlightedOption>()
+            ?.notifier;
         final suggestions = s.toList();
         return _SuggestionsView(
           visible: suggestionsVisible,
@@ -516,25 +523,31 @@ class InputBar extends StatelessWidget {
             shadowColor: theme.appBarTheme.shadowColor,
             borderRadius: BorderRadius.circular(AppConfig.borderRadius),
             clipBehavior: Clip.hardEdge,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: suggestions.length,
-              itemBuilder: (context, i) {
-                final highlighted =
-                    AutocompleteHighlightedOption.of(context) == i;
-                if (highlighted) {
-                  WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => _ensureVisible(context),
-                  );
-                }
-                return buildSuggestion(
-                  c,
-                  suggestions[i],
-                  onSelected,
-                  Matrix.of(context).client,
-                  highlighted,
-                );
-              },
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < suggestions.length; i++)
+                    Builder(
+                      builder: (context) {
+                        final highlighted =
+                            AutocompleteHighlightedOption.of(context) == i;
+                        if (highlighted) {
+                          WidgetsBinding.instance.addPostFrameCallback(
+                            (_) => _ensureVisible(context),
+                          );
+                        }
+                        return buildSuggestion(
+                          c,
+                          suggestions[i],
+                          onSelected,
+                          Matrix.of(context).client,
+                          highlighted,
+                        );
+                      },
+                    ),
+                ],
+              ),
             ),
           ),
         );
@@ -560,12 +573,12 @@ class InputBar extends StatelessWidget {
     _ => false,
   };
 
-  /// Enter picks the highlighted suggestion and Escape closes the list. Arrow
-  /// keys are handled by [Autocomplete] itself.
+  /// Arrow Up wraps at the first row where [Autocomplete] normally stops.
   KeyEventResult _handleSuggestionKey(
     BuildContext context,
     KeyEvent event,
     VoidCallback onFieldSubmitted,
+    int? highlightedIndex,
   ) {
     if (suggestionsVisible?.value != true ||
         event is! KeyDownEvent ||
@@ -575,6 +588,13 @@ class InputBar extends StatelessWidget {
     switch (event.logicalKey) {
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
         onFieldSubmitted();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.arrowUp
+          when highlightedIndex == 0 &&
+              const SingleActivator(
+                LogicalKeyboardKey.arrowUp,
+              ).accepts(event, HardwareKeyboard.instance):
+        Actions.invoke(context, const AutocompleteLastOptionIntent());
         return KeyEventResult.handled;
       case LogicalKeyboardKey.escape:
         Actions.maybeInvoke(context, const DismissIntent());
