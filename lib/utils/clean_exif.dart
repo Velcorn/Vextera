@@ -3,11 +3,18 @@ import 'dart:typed_data';
 import 'package:image/image.dart';
 
 import 'package:extera_next/config/app_settings.dart';
+import 'package:extera_next/utils/strip_image_metadata.dart';
 
 class ExifCleaner {
   static List<int> removeExifData(List<int> imageBytes) {
+    final bytes = Uint8List.fromList(imageBytes);
+
+    // Re-encoding can multiply the file size, so only do it as a fallback.
+    final stripped = stripImageMetadata(bytes);
+    if (stripped != null) return stripped;
+
     // Decode the image (this strips EXIF data)
-    final image = decodeImage(Uint8List.fromList(imageBytes));
+    final image = decodeImage(bytes);
 
     if (image == null) {
       if (AppSettings.doNotSendIfCantClean.value) {
