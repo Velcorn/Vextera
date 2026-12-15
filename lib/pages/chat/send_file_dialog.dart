@@ -57,6 +57,11 @@ class SendFileDialogState extends State<SendFileDialog> {
 
   final TextEditingController _labelTextController = TextEditingController();
 
+  /// Images are shrunk after the size checks in this dialog. The SDK checks
+  /// the size of the shrunk image again before uploading it.
+  bool _willShrinkImage(String? mimeType) =>
+      compress && mimeType != null && mimeType.startsWith('image');
+
   Future<void> _send() async {
     final scaffoldMessenger = ScaffoldMessenger.of(widget.outerContext);
     final l10n = L10n.of(context);
@@ -108,7 +113,7 @@ class SendFileDialogState extends State<SendFileDialog> {
           } else if (mimeType != null &&
               mimeType.startsWith('image') &&
               AppSettings.cleanExif.value) {
-            if (length > maxUploadSize) {
+            if (length > maxUploadSize && !_willShrinkImage(mimeType)) {
               throw FileTooBigMatrixException(length, maxUploadSize);
             }
 
@@ -121,7 +126,7 @@ class SendFileDialogState extends State<SendFileDialog> {
               mimeType: mimeType,
             ).detectFileType;
           } else {
-            if (length > maxUploadSize) {
+            if (length > maxUploadSize && !_willShrinkImage(mimeType)) {
               throw FileTooBigMatrixException(length, maxUploadSize);
             }
 
@@ -133,7 +138,8 @@ class SendFileDialogState extends State<SendFileDialog> {
             ).detectFileType;
           }
 
-          if (file.bytes.length > maxUploadSize) {
+          if (file.bytes.length > maxUploadSize &&
+              !_willShrinkImage(mimeType)) {
             throw FileTooBigMatrixException(length, maxUploadSize);
           }
 
@@ -313,7 +319,7 @@ class SendFileDialogState extends State<SendFileDialog> {
     } else if (mimeType != null &&
         mimeType.startsWith('image') &&
         AppSettings.cleanExif.value) {
-      if (length > maxUploadSize) {
+      if (length > maxUploadSize && !_willShrinkImage(mimeType)) {
         throw FileTooBigMatrixException(length, maxUploadSize);
       }
 
@@ -325,7 +331,7 @@ class SendFileDialogState extends State<SendFileDialog> {
         mimeType: mimeType,
       ).detectFileType;
     } else {
-      if (length > maxUploadSize) {
+      if (length > maxUploadSize && !_willShrinkImage(mimeType)) {
         throw FileTooBigMatrixException(length, maxUploadSize);
       }
 
@@ -336,7 +342,7 @@ class SendFileDialogState extends State<SendFileDialog> {
       ).detectFileType;
     }
 
-    if (file.bytes.length > maxUploadSize) {
+    if (file.bytes.length > maxUploadSize && !_willShrinkImage(mimeType)) {
       throw FileTooBigMatrixException(length, maxUploadSize);
     }
 
