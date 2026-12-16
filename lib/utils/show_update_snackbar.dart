@@ -38,18 +38,6 @@ abstract class UpdateNotifier {
                 Row(
                   mainAxisAlignment: .end,
                   children: [
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.colorScheme.error,
-                        padding: const .symmetric(horizontal: 12),
-                      ),
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                        launchUrlString(AppConfig.donateUrl);
-                      },
-                      child: Text(L10n.of(context).supportDevelopment),
-                    ),
-                    const SizedBox(width: 8),
                     FilledButton.tonalIcon(
                       style: FilledButton.styleFrom(
                         foregroundColor: theme.colorScheme.onPrimary,

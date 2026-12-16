@@ -78,18 +78,6 @@ abstract class PlatformInfos {
               ListDivider(color: theme.colorScheme.surfaceContainerHigh),
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: theme.colorScheme.errorContainer,
-                  child: Icon(
-                    Icons.favorite,
-                    color: theme.colorScheme.onErrorContainer,
-                  ),
-                ),
-                title: Text(L10n.of(context).supportDevelopment),
-                onTap: () => launchUrlString(AppConfig.donateUrl),
-              ),
-              ListDivider(color: theme.colorScheme.surfaceContainerHigh),
-              ListTile(
-                leading: CircleAvatar(
                   backgroundColor: theme.colorScheme.secondaryContainer,
                   child: Icon(
                     Icons.list,
