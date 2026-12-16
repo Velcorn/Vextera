@@ -13,14 +13,14 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_secure_storage_windows
   flutter_webrtc
   geolocator_windows
-  hotkey_manager_windows
   livekit_client
+  media_kit_video
   pasteboard
   permission_handler_windows
   record_windows
   screen_retriever_windows
-  url_launcher_windows
   share_plus
+  url_launcher_windows
   window_manager
   window_to_front
 )
