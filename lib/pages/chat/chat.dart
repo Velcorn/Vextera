@@ -1794,6 +1794,9 @@ class ChatController extends State<ChatPageWithRoom>
       preferPosition: .middle,
     );
     _updateScrollController();
+    if (!mounted) return;
+    // The target may be close enough to the bottom that nothing scrolled.
+    setReadMarker();
   }
 
   void scrollDown() async {
