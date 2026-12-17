@@ -84,7 +84,7 @@ class _Room extends Room {
   String get fullyRead => r'$0:example.org';
 
   @override
-  bool get hasNewMessages => true;
+  bool get hasNewMessages => lastEvent?.eventId != fullyRead;
 
   @override
   Future<Map<String, Thread>> getThreads() async => {};
@@ -101,12 +101,40 @@ class _Room extends Room {
   }) async => timeline;
 }
 
-Future<_Room> _open(WidgetTester tester, int unread) async {
+Future<_Room> _open(
+  WidgetTester tester,
+  int unread, {
+  String? reactionSender,
+  int reactionSecond = 2,
+}) async {
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   SharedPreferences.setMockInitialValues({});
   await AppSettings.init(loadWebConfigFile: false);
   final client = _Client();
   final room = _Room(client, unread);
+  if (reactionSender != null) {
+    room.receiptState.global.latestOwnReceipt = LatestReceiptStateData(
+      room.fullyRead,
+      DateTime(2026, 1, 1, 12, 0, 1).millisecondsSinceEpoch,
+    );
+    room.timeline.events.insert(
+      0,
+      Event(
+        room: room,
+        eventId: r'$reaction:example.org',
+        senderId: reactionSender,
+        type: EventTypes.Reaction,
+        originServerTs: DateTime(2026, 1, 1, 12, 0, reactionSecond),
+        content: {
+          'm.relates_to': {
+            'rel_type': 'm.annotation',
+            'event_id': room.fullyRead,
+            'key': '👍',
+          },
+        },
+      ),
+    );
+  }
   client.rooms.add(room);
   final matrix = _Matrix(client, await SharedPreferences.getInstance());
   addTearDown(matrix.chatDrafts.dispose);
@@ -156,6 +184,28 @@ void main() {
       find.byType(ChatPageWithRoom),
     );
     expect(controller.scrollController.offset, greaterThan(0));
+    expect(room.timeline.markers, isEmpty);
+  });
+
+  testWidgets('a new reaction advances the read marker', (tester) async {
+    final room = await _open(tester, 0, reactionSender: '@bob:example.org');
+    expect(room.timeline.markers, [r'$reaction:example.org']);
+  });
+
+  testWidgets('own reactions leave the read marker unchanged', (tester) async {
+    final room = await _open(tester, 0, reactionSender: '@me:example.org');
+    expect(room.timeline.markers, isEmpty);
+  });
+
+  testWidgets('already read reactions leave the marker unchanged', (
+    tester,
+  ) async {
+    final room = await _open(
+      tester,
+      0,
+      reactionSender: '@bob:example.org',
+      reactionSecond: 0,
+    );
     expect(room.timeline.markers, isEmpty);
   });
 }

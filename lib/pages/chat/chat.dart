@@ -846,6 +846,34 @@ class ChatController extends State<ChatPageWithRoom>
 
   String? _setReadMarkerEventId;
 
+  Event? _unreadReaction(Timeline timeline) {
+    final readAt = room.receiptState.global.latestOwnReceipt?.ts ?? 0;
+    for (final event in timeline.events) {
+      if (event.originServerTs.millisecondsSinceEpoch <= readAt) break;
+      if (event.type == EventTypes.Reaction &&
+          event.senderId != room.client.userID &&
+          event.eventId.isValidMatrixIdStrict()) {
+        return event;
+      }
+    }
+    return null;
+  }
+
+  bool _isReadMarkerTarget(Event event) {
+    if (event.eventId == room.lastEvent?.eventId) return true;
+    if (room.client.pushruleEvaluator.match(event).notify) {
+      return true;
+    }
+    final original = event.originalSource;
+    if (original != null &&
+        room.client.pushruleEvaluator
+            .match(Event.fromMatrixEvent(original, room))
+            .notify) {
+      return true;
+    }
+    return false;
+  }
+
   void setReadMarker({String? eventId}) {
     if (kIsWeb && !Matrix.of(context).webHasFocus) return;
     if (!kIsWeb &&
@@ -865,24 +893,18 @@ class ChatController extends State<ChatPageWithRoom>
     final timeline = this.timeline;
     if (timeline == null || timeline.events.isEmpty) return;
 
-    eventId ??= timeline.events.firstWhereOrNull((event) {
-      if (event.eventId == room.lastEvent?.eventId) return true;
-      if (room.client.pushruleEvaluator.match(event).notify) {
-        return true;
+    final reaction = setOnLatestEvent ? _unreadReaction(timeline) : null;
+    if (setOnLatestEvent) {
+      var target = timeline.events.firstWhereOrNull(_isReadMarkerTarget);
+      if (room.hasNewMessages || room.isUnread) {
+        target ??= room.lastEvent ?? timeline.events.first;
       }
-      final original = event.originalSource;
-      if (original != null &&
-          room.client.pushruleEvaluator
-              .match(Event.fromMatrixEvent(original, room))
-              .notify) {
-        return true;
+      if (reaction != null &&
+          (target == null ||
+              reaction.originServerTs.isAfter(target.originServerTs))) {
+        target = reaction;
       }
-      return false;
-    })?.eventId;
-
-    if (setOnLatestEvent && (room.hasNewMessages || room.isUnread)) {
-      eventId ??=
-          room.lastEvent?.eventId ?? timeline.events.firstOrNull?.eventId;
+      eventId = target?.eventId;
     }
 
     // There is no event we could place a read marker
@@ -897,9 +919,9 @@ class ChatController extends State<ChatPageWithRoom>
     // Already set a read marker on this event
     if (room.fullyRead == eventId && !setOnLatestEvent) return;
 
-    // Set a readmarker on a specific event, not latest, but room is not unread
-    // at all.
+    // Reactions can advance the receipt without changing the room preview.
     if (setOnLatestEvent &&
+        reaction == null &&
         !room.hasNewMessages &&
         room.notificationCount == 0) {
       return;
