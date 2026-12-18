@@ -103,6 +103,10 @@ enum AppSettings<T> {
     true,
   ),
   unifiedChatList<bool>('xyz.extera.unifiedChatList', false),
+  quickSwitcherOwnActivityOnly<bool>(
+    'xyz.extera.quickSwitcherOwnActivityOnly',
+    true,
+  ),
   unifiedPushRegistered<bool>('chat.fluffy.unifiedpush.registered', false),
   unifiedPushEndpoint<String>('chat.fluffy.unifiedpush.endpoint', ''),
   showNoGoogle<bool>('chat.fluffy.show_no_google', false),

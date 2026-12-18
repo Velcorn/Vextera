@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
@@ -19,22 +20,35 @@ bool _isRecentRoom(Room room) =>
     !room.isLowPriority &&
     filterSoftIgnoredRooms(room);
 
+List<Room> _recentByOwnActivity(MatrixState matrix, List<Room> rooms) {
+  final recent = [
+    for (final room in rooms)
+      if (matrix.ownRoomActivity.lastActivity(room) case final activity?)
+        (room: room, activity: activity),
+  ]..sort((a, b) => b.activity.compareTo(a.activity));
+  return [for (final entry in recent) entry.room];
+}
+
+List<Room> _recentByLatestEvent(List<Room> rooms) => rooms
+  ..sort(
+    (a, b) => b.latestEventReceivedTime.compareTo(a.latestEventReceivedTime),
+  );
+
 Future<void> showQuickSwitcher(
   BuildContext context, {
   required Room current,
 }) async {
   final matrix = Matrix.of(context);
-  final rooms =
-      [
-        for (final client in matrix.chatListClients)
-          for (final room in client.rooms)
-            if ((room.client != current.client || room.id != current.id) &&
-                _isRecentRoom(room))
-              room,
-      ]..sort(
-        (a, b) =>
-            b.latestEventReceivedTime.compareTo(a.latestEventReceivedTime),
-      );
+  final candidates = [
+    for (final client in matrix.chatListClients)
+      for (final room in client.rooms)
+        if ((room.client != current.client || room.id != current.id) &&
+            _isRecentRoom(room))
+          room,
+  ];
+  final rooms = AppSettings.quickSwitcherOwnActivityOnly.value
+      ? _recentByOwnActivity(matrix, candidates)
+      : _recentByLatestEvent(candidates);
   if (rooms.isEmpty) return;
 
   final selected = await showModalBottomSheet<Room>(

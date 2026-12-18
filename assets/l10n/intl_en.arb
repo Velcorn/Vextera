@@ -4400,6 +4400,8 @@
     "hiddenMessage": "Hidden message",
     "@hiddenMessage": {},
     "quickSwitcherRecent": "Recent",
+    "quickSwitcherOwnActivityOnly": "Quick switcher: only my chats",
+    "quickSwitcherOwnActivityOnlyDescription": "Show only chats where you recently sent a message or reaction",
     "profileInfoNotLoaded": "Some profile information was not loaded because this user is ignored or banned.",
     "@profileInfoNotLoaded": {}
 }

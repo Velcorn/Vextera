@@ -22,6 +22,7 @@ import 'package:extera_next/utils/chat_drafts.dart';
 import 'package:extera_next/utils/client_manager.dart';
 import 'package:extera_next/utils/init_with_restore.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_file_extension.dart';
+import 'package:extera_next/utils/own_room_activity.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/utils/rich_presence_server.dart';
 import 'package:extera_next/utils/uia_request_manager.dart';
@@ -72,6 +73,7 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
 
   SharedPreferences get store => widget.store;
   late final chatDrafts = ChatDrafts(store);
+  late final ownRoomActivity = OwnRoomActivity(store);
 
   XFile? loginAvatar;
   String? loginUsername;
@@ -346,9 +348,11 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
     // Ringtone playback reuses VoipPlugin (see livekit_incoming_call.dart).
     LiveKitIncomingCallManager().bind(this);
     LiveKitIncomingCallManager().register(c, onLiveKitRtcNotification, name);
+    ownRoomActivity.register(c, name);
   }
 
   void _cancelSubs(String name) {
+    ownRoomActivity.cancel(name);
     onRoomKeyRequestSub[name]?.cancel();
     onRoomKeyRequestSub.remove(name);
     onKeyVerificationRequestSub[name]?.cancel();
@@ -502,6 +506,7 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
     _activeClientChanges.dispose();
 
     chatDrafts.dispose();
+    ownRoomActivity.dispose();
     super.dispose();
   }
 

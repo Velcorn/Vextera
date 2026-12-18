@@ -201,6 +201,16 @@ class SettingsChatView extends StatelessWidget {
                         title: L10n.of(context).swipeRightToLeftToReply,
                         setting: AppSettings.swipeRightToLeftToReply,
                       ),
+                      if (PlatformInfos.isAndroid) ...[
+                        const ListDivider(),
+                        SettingsSwitchListTile.adaptive(
+                          title: L10n.of(context).quickSwitcherOwnActivityOnly,
+                          subtitle: L10n.of(
+                            context,
+                          ).quickSwitcherOwnActivityOnlyDescription,
+                          setting: AppSettings.quickSwitcherOwnActivityOnly,
+                        ),
+                      ],
                       const ListDivider(),
                       SettingsSwitchListTile.adaptive(
                         title: L10n.of(context).messageTranslations,

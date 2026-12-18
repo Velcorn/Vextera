@@ -4453,5 +4453,7 @@
     "richPresenceServerPort": "Ожидание приложений на порту {port}",
     "hiddenMessage": "Сообщение скрыто",
     "quickSwitcherRecent": "Недавние",
+    "quickSwitcherOwnActivityOnly": "Быстрый переключатель: только мои чаты",
+    "quickSwitcherOwnActivityOnlyDescription": "Показывать только чаты, где вы недавно отправляли сообщение или реакцию",
     "profileInfoNotLoaded": "Часть информации профиля не загружена: пользователь игнорируется или забанен."
 }
