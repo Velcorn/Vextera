@@ -73,6 +73,9 @@ class ChatListViewBody extends StatelessWidget {
         .where((room) => room.roomType == 'm.space')
         .toList();
     final userSearchResult = controller.userSearchResult;
+    final hasPublicRooms = publicRooms?.isNotEmpty ?? false;
+    final hasPublicSpaces = publicSpaces?.isNotEmpty ?? false;
+    final hasUsers = userSearchResult?.results.isNotEmpty ?? false;
     final searchResultClient = controller.searchResultClient ?? client;
     const dummyChatCount = 4;
     final filter = controller.searchController.text.toLowerCase();
@@ -99,35 +102,38 @@ class ChatListViewBody extends StatelessWidget {
                 SliverList(
                   delegate: SliverChildListDelegate([
                     if (controller.isSearchMode) ...[
-                      Padding(
-                        padding: const .all(8),
-                        child: SearchTitle(
-                          title: L10n.of(context).publicRooms,
-                          icon: const Icon(Icons.explore_outlined),
+                      if (hasPublicRooms)
+                        Padding(
+                          padding: const .all(8),
+                          child: SearchTitle(
+                            title: L10n.of(context).publicRooms,
+                            icon: const Icon(Icons.explore_outlined),
+                          ),
                         ),
-                      ),
                       PublicRoomsHorizontalList(
                         publicRooms: publicRooms,
                         client: searchResultClient,
                       ),
-                      Padding(
-                        padding: const .all(8),
-                        child: SearchTitle(
-                          title: L10n.of(context).publicSpaces,
-                          icon: const Icon(Icons.workspaces_outlined),
+                      if (hasPublicSpaces)
+                        Padding(
+                          padding: const .all(8),
+                          child: SearchTitle(
+                            title: L10n.of(context).publicSpaces,
+                            icon: const Icon(Icons.workspaces_outlined),
+                          ),
                         ),
-                      ),
                       PublicRoomsHorizontalList(
                         publicRooms: publicSpaces,
                         client: searchResultClient,
                       ),
-                      Padding(
-                        padding: const .all(8),
-                        child: SearchTitle(
-                          title: L10n.of(context).users,
-                          icon: const Icon(Icons.group_outlined),
+                      if (hasUsers)
+                        Padding(
+                          padding: const .all(8),
+                          child: SearchTitle(
+                            title: L10n.of(context).users,
+                            icon: const Icon(Icons.group_outlined),
+                          ),
                         ),
-                      ),
                       AnimatedContainer(
                         clipBehavior: Clip.hardEdge,
                         decoration: const BoxDecoration(),
@@ -205,7 +211,8 @@ class ChatListViewBody extends StatelessWidget {
                               : controller.setActiveFilter(.tag, value),
                         ),
                       ),
-                    if (controller.isSearchMode)
+                    if (controller.isSearchMode &&
+                        (hasPublicRooms || hasPublicSpaces || hasUsers))
                       Padding(
                         padding: const .all(8),
                         child: SearchTitle(
