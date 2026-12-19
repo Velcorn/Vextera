@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +17,7 @@ import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat/quick_switcher.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
+import 'package:extera_next/utils/own_room_activity.dart';
 import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/matrix.dart';
 
@@ -34,6 +36,9 @@ class _Client extends Fake implements Client {
 
   @override
   bool isLogged() => true;
+
+  @override
+  final onSync = CachedStreamController<SyncUpdate>();
 
   @override
   Room? getRoomById(String roomId) =>
@@ -88,6 +93,12 @@ class _Room extends Fake implements Room {
   Uri? get avatar => null;
 
   @override
+  Event? get lastEvent => null;
+
+  @override
+  List<User> get typingUsers => const [];
+
+  @override
   String getLocalizedDisplayname([
     MatrixLocalizations i18n = const MatrixDefaultLocalizations(),
   ]) => name;
@@ -101,6 +112,9 @@ class _Matrix extends Fake implements MatrixState {
 
   @override
   final List<Client> chatListClients;
+
+  @override
+  late final ownRoomActivity = OwnRoomActivity(AppSettings.store);
 
   @override
   void setActiveClient(Client? selected) => client = selected!;
@@ -212,6 +226,12 @@ Future<void> _openSwitcher(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+// the marquee of an overlong chat name leaves its pause timer behind
+Future<void> _flushMarquee(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 5));
+}
+
 Future<void> _saveScreenshot(WidgetTester tester, String filename) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(_screenshotKey),
@@ -229,7 +249,9 @@ Future<void> _saveScreenshot(WidgetTester tester, String filename) async {
 
 void main() {
   setUpAll(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      AppSettings.quickSwitcherOwnActivityOnly.key: false,
+    });
     await AppSettings.init(loadWebConfigFile: false);
     if (_capture) {
       for (final (family, asset) in [
@@ -259,7 +281,10 @@ void main() {
     expect(find.text('Family Group Chat Weekend'), findsOneWidget);
     expect(find.text('Maya Chen'), findsOneWidget);
     final colors = Theme.of(tester.element(find.text('Recent'))).colorScheme;
-    expect(avatars[1].borderRadius, BorderRadius.circular(14));
+    expect(
+      avatars.map((avatar) => avatar.shapeBorder),
+      everyElement(isA<CircleBorder>()),
+    );
     final badges = tester
         .widgetList<UnreadBubble>(find.byType(UnreadBubble))
         .toList();
@@ -281,6 +306,7 @@ void main() {
     expect(find.text('Recent'), findsNothing);
     expect(find.text('Sofia Klein'), findsOneWidget);
     expect(matrix.client, same(matrix.chatListClients.last));
+    await _flushMarquee(tester);
   });
 
   testWidgets(
@@ -319,6 +345,7 @@ void main() {
       await _openSwitcher(tester);
       expect(editable.focusNode.hasFocus, isFalse);
       expect(find.text('Recent'), findsOneWidget);
+      await _flushMarquee(tester);
     },
   );
 
@@ -333,5 +360,6 @@ void main() {
       Brightness.dark,
     );
     if (_capture) await _saveScreenshot(tester, 'vextera-input-switcher.png');
+    await _flushMarquee(tester);
   });
 }

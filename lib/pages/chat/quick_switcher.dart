@@ -16,6 +16,7 @@ import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart
 import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/matrix.dart';
+import 'package:extera_next/widgets/overflow_marquee.dart';
 
 bool _isRecentRoom(Room room) =>
     room.membership == Membership.join &&
@@ -208,15 +209,29 @@ class _QuickSwitcherItem extends StatelessWidget {
       painter.text = TextSpan(text: label, style: candidate);
       painter.layout(maxWidth: constraints.maxWidth);
       final fits = !painter.didExceedMaxLines;
-      if (fits || fontSize <= minimum) {
+      if (fits) {
         painter.dispose();
         return Text(
           label,
           semanticsLabel: name,
-          maxLines: fits ? 1 : 2,
+          maxLines: 1,
           textAlign: TextAlign.center,
-          overflow: TextOverflow.ellipsis,
           style: candidate,
+        );
+      }
+      if (fontSize <= minimum) {
+        final height = painter.height;
+        painter.dispose();
+        return Semantics(
+          label: name,
+          excludeSemantics: true,
+          child: OverflowMarquee(
+            text: label,
+            height: height,
+            style: candidate.copyWith(
+              fontSize: MediaQuery.textScalerOf(context).scale(fontSize),
+            ),
+          ),
         );
       }
       fontSize = (fontSize - 0.5).clamp(minimum, size);
@@ -234,7 +249,6 @@ class _QuickSwitcherItem extends StatelessWidget {
       (user) => user.id != room.client.userID && _isVisible(user),
     );
     final colors = Theme.of(context).colorScheme;
-    final avatarRadius = BorderRadius.circular(room.isDirectChat ? 28 : 14);
     final muted = room.pushRuleState != PushRuleState.notify;
     return Stack(
       clipBehavior: Clip.none,
@@ -244,10 +258,7 @@ class _QuickSwitcherItem extends StatelessWidget {
           client: room.client,
           name: name,
           size: 56,
-          borderRadius: avatarRadius,
-          shapeBorder: room.isDirectChat
-              ? const CircleBorder()
-              : RoundedRectangleBorder(borderRadius: avatarRadius),
+          shapeBorder: const CircleBorder(),
         ),
         PositionedDirectional(
           top: -2,
