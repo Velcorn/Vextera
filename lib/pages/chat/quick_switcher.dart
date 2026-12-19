@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -11,6 +13,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
+import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/matrix.dart';
 
@@ -220,46 +223,137 @@ class _QuickSwitcherItem extends StatelessWidget {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+  bool _includesRoom(SyncUpdate sync) =>
+      sync.rooms?.join?.containsKey(room.id) ?? false;
+
+  Widget _buildAvatar(
+    BuildContext context,
+    AsyncSnapshot<SyncUpdate> snapshot,
+  ) {
+    final typingUsers = room.typingUsers.where(
+      (user) => user.id != room.client.userID && _isVisible(user),
+    );
+    final colors = Theme.of(context).colorScheme;
     final avatarRadius = BorderRadius.circular(room.isDirectChat ? 28 : 14);
     final muted = room.pushRuleState != PushRuleState.notify;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Avatar(
+          mxContent: room.avatar,
+          client: room.client,
+          name: name,
+          size: 56,
+          borderRadius: avatarRadius,
+          shapeBorder: room.isDirectChat
+              ? const CircleBorder()
+              : RoundedRectangleBorder(borderRadius: avatarRadius),
+        ),
+        PositionedDirectional(
+          top: -2,
+          end: -4,
+          child: UnreadBubble(
+            room: room,
+            backgroundColor: muted ? colors.outline : colors.error,
+            foregroundColor: muted ? colors.surface : colors.onError,
+          ),
+        ),
+        if (typingUsers.isNotEmpty)
+          Positioned(
+            bottom: -6,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Semantics(
+                label: room.getLocalizedTypingText(context),
+                child: const _QuickSwitcherTypingPill(),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  bool _isVisible(User user) =>
+      !room.client.ignoredUsers.contains(user.id) &&
+      !room.client.shouldHideSoftIgnoredUser(user.id);
+
+  @override
+  Widget build(BuildContext context) {
     return InkWell(
       onTap: () => Navigator.of(context).pop(room),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
         child: Column(
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Avatar(
-                  mxContent: room.avatar,
-                  client: room.client,
-                  name: name,
-                  size: 56,
-                  borderRadius: avatarRadius,
-                  shapeBorder: room.isDirectChat
-                      ? const CircleBorder()
-                      : RoundedRectangleBorder(borderRadius: avatarRadius),
-                ),
-                PositionedDirectional(
-                  top: -2,
-                  end: -4,
-                  child: UnreadBubble(
-                    room: room,
-                    backgroundColor: muted ? colors.outline : colors.error,
-                    foregroundColor: muted ? colors.surface : colors.onError,
-                  ),
-                ),
-              ],
+            StreamBuilder<SyncUpdate>(
+              stream: room.client.onSync.stream.where(_includesRoom),
+              builder: _buildAvatar,
             ),
             const SizedBox(height: 6),
             LayoutBuilder(builder: _buildLabel),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _QuickSwitcherTypingPill extends StatefulWidget {
+  const _QuickSwitcherTypingPill();
+
+  @override
+  State<_QuickSwitcherTypingPill> createState() =>
+      _QuickSwitcherTypingPillState();
+}
+
+class _QuickSwitcherTypingPillState extends State<_QuickSwitcherTypingPill> {
+  late final Timer _timer;
+  int _tick = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 300), _advance);
+  }
+
+  void _advance(Timer timer) {
+    setState(() => _tick = timer.tick % 4);
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      height: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.surfaceContainerLow, width: 2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 2,
+        children: [
+          for (var i = 1; i <= 3; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 450),
+              curve: FluffyThemes.animationCurve,
+              width: 4,
+              height: _tick == i ? 8 : 4,
+              decoration: BoxDecoration(
+                color: colors.secondary,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+        ],
       ),
     );
   }
