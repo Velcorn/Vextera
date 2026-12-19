@@ -204,6 +204,18 @@ class PushHelper {
     );
   }
 
+  bool _shouldNotify() {
+    // Without loaded push rules the evaluator is empty, so trust the server's push.
+    if (client.accountData['m.push_rules'] == null) return true;
+    final evaluator = client.pushruleEvaluator;
+    if (evaluator.match(event).notify) return true;
+    // The server pushed this based on the encrypted event, so evaluate that too.
+    final original = event.originalSource;
+    if (original == null || original.type != EventTypes.Encrypted) return false;
+    if (event.messageType == MessageTypes.Notice) return false;
+    return evaluator.match(Event.fromMatrixEvent(original, event.room)).notify;
+  }
+
   Future<void> _showNotification() async {
     try {
       if (event.type.startsWith('m.call')) {
@@ -216,9 +228,7 @@ class PushHelper {
         client.backgroundSync = false;
       }
 
-      if (!client.pushruleEvaluator.match(event).notify) {
-        return;
-      }
+      if (!_shouldNotify()) return;
 
       // the setting may have changed in another isolate since startup
       await AppSettings.store.reload();
