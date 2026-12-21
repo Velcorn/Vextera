@@ -72,7 +72,7 @@ class BackgroundPush {
 
   DateTime? lastReceivedPush;
 
-  bool upAction = false;
+  final _upRetries = <String, Object>{};
 
   Future<void> initialiseLocalNotifications() async {
     await _flutterLocalNotificationsPlugin.initialize(
@@ -142,7 +142,7 @@ class BackgroundPush {
       if (Platform.isAndroid) {
         await UnifiedPush.initialize(
           onNewEndpoint: _newUpEndpoint,
-          onRegistrationFailed: (_, i) => _upUnregistered(i),
+          onRegistrationFailed: _upRegistrationFailed,
           onUnregistered: _upUnregistered,
           onMessage: _onUpMessage,
         );
@@ -301,9 +301,8 @@ class BackgroundPush {
   Future<void> registerClient(Client client) async {
     if (!clients.contains(client)) clients.add(client);
     if (!PlatformInfos.isMobile || !client.isLogged()) return;
-    if (!PlatformInfos.isIOS &&
-        (await UnifiedPush.getDistributor()) != null) {
-      await UnifiedPush.register(instance: client.clientName);
+    if (!PlatformInfos.isIOS && (await UnifiedPush.getDistributor()) != null) {
+      await _registerUp(client.clientName);
     } else if (_fcmToken?.isNotEmpty ?? false) {
       await setupPusher(
         gatewayUrl: AppSettings.pushNotificationsGatewayUrl.value,
@@ -311,7 +310,6 @@ class BackgroundPush {
         client: client,
       );
     } else {
-      upAction = false;
       await setupPush(clients);
     }
   }
@@ -353,11 +351,6 @@ class BackgroundPush {
         ) ||
         !PlatformInfos.isMobile ||
         matrix == null) {
-      return;
-    }
-    // Do not setup unifiedpush if this has been initialized by
-    // an unifiedpush action
-    if (upAction) {
       return;
     }
     if (!PlatformInfos.isIOS &&
@@ -445,7 +438,7 @@ class BackgroundPush {
       Logs().i('[Push] Using saved UnifiedPush distributor: $savedDistributor');
       for (final client in clients) {
         if (client.isLogged()) {
-          await UnifiedPush.register(instance: client.clientName);
+          await _registerUp(client.clientName);
         }
       }
       return;
@@ -512,14 +505,39 @@ class BackgroundPush {
     await UnifiedPush.saveDistributor(selectedDistributor);
     for (final client in clients) {
       if (client.isLogged()) {
-        await UnifiedPush.register(instance: client.clientName);
+        await _registerUp(client.clientName);
       }
     }
   }
 
+  Future<void> _registerUp(String i) async {
+    _upRetries.remove(i);
+    await UnifiedPush.register(instance: i);
+  }
+
+  Future<void> _upRegistrationFailed(FailedReason reason, String i) async {
+    Logs().w('[Push] UnifiedPush registration failed for $i: $reason');
+    if (reason != FailedReason.network &&
+        reason != FailedReason.internalError) {
+      return;
+    }
+    // A failed retry can trigger this callback again after register returns.
+    if (_upRetries.containsKey(i)) return;
+    final retry = Object();
+    _upRetries[i] = retry;
+    try {
+      await Future<void>.delayed(const Duration(minutes: 1));
+      if (_upRetries[i] == retry) {
+        await UnifiedPush.register(instance: i);
+      }
+    } catch (e, s) {
+      Logs().w('[Push] UnifiedPush registration retry failed for $i', e, s);
+    }
+  }
+
   Future<void> _newUpEndpoint(PushEndpoint newPushEndpoint, String i) async {
+    _upRetries.remove(i);
     final newEndpoint = newPushEndpoint.url;
-    upAction = true;
     if (newEndpoint.isEmpty) {
       await _upUnregistered(i);
       return;
@@ -576,7 +594,7 @@ class BackgroundPush {
   }
 
   Future<void> _upUnregistered(String i) async {
-    upAction = true;
+    _upRetries.remove(i);
     final client = clientFromInstance(i, clients);
     if (client == null) {
       Logs().w('[Push] Could not find client for instance $i');
@@ -600,7 +618,6 @@ class BackgroundPush {
   Future<void> _onUpMessage(PushMessage pushMessage, String i) async {
     Logs().wtf('Push Notification from UP received', pushMessage);
     final message = pushMessage.content;
-    upAction = true;
     final data = Map<String, dynamic>.from(
       json.decode(utf8.decode(message))['notification'],
     );
