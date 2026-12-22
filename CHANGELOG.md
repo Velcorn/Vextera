@@ -1,3 +1,12 @@
+## Extera 26.6.3
+- Decode unpadded call encryption keys - fixes compatibility with Element Call (@marina)
+- Fix image aspect ratio
+
+## Extera 26.6.2
+- Chat search tab optimisations
+- Fix notifications on Android
+- Multi-transport livekit calls
+
 ## Extera 26.6.1
 - Better profile biographies with formatting, compatible with other clients
 - Hide some profile features, if user is banned or ignored
