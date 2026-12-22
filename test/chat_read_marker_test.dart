@@ -57,7 +57,8 @@ class _Timeline extends RoomTimeline {
 }
 
 class _Room extends Room {
-  late final _Timeline timeline;
+  late final List<Event> events;
+  late final timeline = _Timeline(this, events);
 
   _Room(Client client, int unread)
     : super(id: '!chat:example.org', client: client) {
@@ -65,7 +66,7 @@ class _Room extends Room {
     for (final id in [client.userID!, sender]) {
       setState(User(id, room: this, displayName: id, membership: 'join'));
     }
-    final events = List.generate(
+    events = List.generate(
       unread + 1,
       (index) => Event(
         room: this,
@@ -77,7 +78,6 @@ class _Room extends Room {
       ),
     );
     lastEvent = events.first;
-    timeline = _Timeline(this, events);
   }
 
   @override
@@ -117,7 +117,7 @@ Future<_Room> _open(
       room.fullyRead,
       DateTime(2026, 1, 1, 12, 0, 1).millisecondsSinceEpoch,
     );
-    room.timeline.events.insert(
+    room.events.insert(
       0,
       Event(
         room: room,
@@ -165,6 +165,35 @@ Future<_Room> _open(
 }
 
 void main() {
+  testWidgets('limited sync shrinks the SDK list while chat stays frozen', (
+    tester,
+  ) async {
+    final room = await _open(tester, 3);
+    final controller = tester.state<ChatController>(
+      find.byType(ChatPageWithRoom),
+    );
+    room.timeline.isRequestingHistory = true;
+    await controller.updateView();
+    room.client.onSync.add(
+      SyncUpdate.fromJson({
+        'rooms': {
+          'join': {
+            room.id: {
+              'timeline': {'limited': true, 'events': <Object>[]},
+            },
+          },
+        },
+      }),
+    );
+    await tester.pump();
+    expect(room.timeline.events, isEmpty);
+    await controller.updateView();
+    expect(controller.filteredEvents, hasLength(4));
+    room.timeline.isRequestingHistory = false;
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.filteredEvents, isEmpty);
+  });
+
   testWidgets('opening a chat marks visible unread messages read', (
     tester,
   ) async {

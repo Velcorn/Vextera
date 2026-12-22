@@ -18,6 +18,8 @@ import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat/chat_scroll_anchor.dart';
+import 'package:extera_next/pages/chat/timeline_refill.dart';
 import 'package:extera_next/pages/chat/chat_view.dart';
 import 'package:extera_next/pages/chat/event_info_dialog.dart';
 import 'package:extera_next/pages/chat/input_bar.dart';
@@ -136,12 +138,70 @@ class ChatController extends State<ChatPageWithRoom>
   Room get room => sendingClient.getRoomById(roomId) ?? widget.room;
   late PinnedEventsNotifier pinnedEvents;
 
-  void _initPinnedEvents() {
+  StreamSubscription<SyncUpdate>? _syncSubscription;
+  TimelineRefill? _refill;
+
+  void _initRoomListeners() {
+    _cancelRefill();
+    _syncSubscription?.cancel();
+    _syncSubscription = room.client.onSync.stream.listen(_onSync);
     pinnedEvents = PinnedEventsNotifier(
       getIds: () => room.pinnedEventIds,
       loadEvent: (id) => room.getEventById(id),
       changes: room.client.onSync.stream.where(_pinsChanged).map<void>((_) {}),
     )..refresh();
+  }
+
+  void _onSync(SyncUpdate sync) {
+    if (sync.rooms?.join?[roomId]?.timeline?.limited != true) return;
+    final current = timeline;
+    if (current is! RoomTimeline ||
+        current.room != room ||
+        thread != null ||
+        !current.allowNewEvent) {
+      return;
+    }
+    final events = filteredEvents;
+    if (events.isEmpty) return;
+    final target =
+        events.reversed.firstWhereOrNull(
+          (event) => _isEventVisibleInScroll(event.eventId),
+        ) ??
+        events.first;
+    _refill ??= TimelineRefill(
+      load: () => current.requestHistory(historyCount: _loadHistoryCount),
+      isLoading: () => current.isRequestingHistory,
+      contains: (id) => current.events.any((event) => event.eventId == id),
+      oldestId: () => current.events.lastOrNull?.eventId,
+      canLoad: () => current.canRequestHistory,
+      onComplete: _finishRefill,
+    );
+    _refill!.start(target.eventId);
+  }
+
+  void _invalidateEventsCache() {
+    if (_refill?.active == true) return;
+    _cachedFilteredEvents = null;
+    _cachedEventsKeyMap = null;
+  }
+
+  void _cancelRefill() {
+    _refill?.dispose();
+    _refill = null;
+    _invalidateEventsCache();
+  }
+
+  void _finishRefill() {
+    if (!mounted) return;
+    setState(() {
+      _invalidateEventsCache();
+      if (_scrollAnchorEventId != null &&
+          !eventsKeyMap.containsKey(_scrollAnchorEventId)) {
+        _scrollAnchorEventId = _scrolledUp.value
+            ? filteredEvents.firstOrNull?.eventId
+            : null;
+      }
+    });
   }
 
   bool _pinsChanged(SyncUpdate sync) {
@@ -166,7 +226,7 @@ class ChatController extends State<ChatPageWithRoom>
         oldWidget.room.client != widget.room.client) {
       pinnedEvents.dispose();
       sendingClient = widget.room.client;
-      _initPinnedEvents();
+      _initRoomListeners();
     }
   }
 
@@ -279,6 +339,7 @@ class ChatController extends State<ChatPageWithRoom>
   /// the center sliver (existing events). Events before this anchor in
   /// [filteredEvents] go into the pre-center sliver.
   String? _scrollAnchorEventId;
+  final _anchorWaiter = ScrollAnchorWaiter();
 
   /// Number of new events that arrived while the user was scrolled up,
   /// derived from the anchor position in [filteredEvents].
@@ -410,6 +471,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void requestHistory([_]) async {
+    if (_refill?.active == true) return;
     Logs().v('Requesting history...');
     await timeline?.requestHistory(historyCount: _loadHistoryCount);
   }
@@ -446,8 +508,7 @@ class ChatController extends State<ChatPageWithRoom>
     if (timeline.allowNewEvent) {
       _scrollAnchorEventId = null;
       _scrolledUp.value = false;
-      _cachedFilteredEvents = null;
-      _cachedEventsKeyMap = null;
+      _invalidateEventsCache();
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (mounted && scrollController.hasClients) {
@@ -506,7 +567,18 @@ class ChatController extends State<ChatPageWithRoom>
       }
     } else if (atBottom && _scrolledUp.value) {
       _scrolledUp.value = false;
-      _scrollAnchorEventId = null;
+      if (newEventCount == 0) {
+        _scrollAnchorEventId = null;
+      } else {
+        // Moving the sliver boundary during a fling can leave a bottom gap.
+        final anchor = _scrollAnchorEventId;
+        _anchorWaiter.wait(
+          scrollController,
+          canRun: () =>
+              mounted && !_scrolledUp.value && _scrollAnchorEventId == anchor,
+          onIdle: () => setState(() => _scrollAnchorEventId = null),
+        );
+      }
       setReadMarker();
       setState(() {});
     }
@@ -660,7 +732,7 @@ class ChatController extends State<ChatPageWithRoom>
       _ => .bubbles,
     };
     sendingClient = widget.room.client;
-    _initPinnedEvents();
+    _initRoomListeners();
     readMarkerEventId = room.hasNewMessages ? room.fullyRead : '';
     WidgetsBinding.instance.addObserver(this);
     _tryLoadTimeline();
@@ -758,16 +830,14 @@ class ChatController extends State<ChatPageWithRoom>
     if (!mounted) return;
     setReadMarker();
     updateThreads();
-    _cachedFilteredEvents = null;
-    _cachedEventsKeyMap = null;
+    _invalidateEventsCache();
     setState(() {
       firstUpdateReceived = true;
     });
   }
 
   Future<void> updateThreads() async {
-    if (timeline?.events == null) return;
-    final lastEvent = timeline?.events[timeline!.events.length - 1];
+    final lastEvent = timeline?.events.lastOrNull;
 
     if (lastEvent == null) return;
     if (lastEvent.relationshipType == RelationshipTypes.thread &&
@@ -838,6 +908,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> _getTimeline({String? eventContextId}) async {
+    _cancelRefill();
     _scrollAnchorEventId = null;
     await Matrix.of(context).client.roomsLoading;
     await Matrix.of(context).client.accountDataLoading;
@@ -852,6 +923,7 @@ class ChatController extends State<ChatPageWithRoom>
     } else {
       await _loadThreadTimeline(eventContextId: eventContextId);
     }
+    _cancelRefill();
     // Loading the timeline runs room.postLoad(), which can populate pin IDs.
     pinnedEvents.refresh();
     timeline!.requestKeys(onlineKeyBackupOnly: false);
@@ -1028,6 +1100,8 @@ class ChatController extends State<ChatPageWithRoom>
 
   @override
   void dispose() {
+    _syncSubscription?.cancel();
+    _cancelRefill();
     pinnedEvents.dispose();
     _scrolledUp.dispose();
     floatingDateNotifier.dispose();
@@ -1075,7 +1149,7 @@ class ChatController extends State<ChatPageWithRoom>
     setState(() {
       pinnedEvents.dispose();
       sendingClient = c;
-      _initPinnedEvents();
+      _initRoomListeners();
     });
   }
 
@@ -1809,8 +1883,7 @@ class ChatController extends State<ChatPageWithRoom>
     // print('Scrolling to $eventId - index: $eventIndex');
 
     // invalidate cache
-    _cachedEventsKeyMap = null;
-    _cachedFilteredEvents = null;
+    _invalidateEventsCache();
 
     if (eventIndex == -1) {
       if (foundEvent != null) return;
@@ -1869,8 +1942,7 @@ class ChatController extends State<ChatPageWithRoom>
   void scrollDown() async {
     _scrollAnchorEventId = null;
 
-    _cachedEventsKeyMap = null;
-    _cachedFilteredEvents = null;
+    _invalidateEventsCache();
 
     if (eventsToScrollBackTo.isNotEmpty) {
       scrollToEventId(eventsToScrollBackTo.last, null);
@@ -1990,8 +2062,7 @@ class ChatController extends State<ChatPageWithRoom>
 
   void clearSelectedEvents() => setState(() {
     selectedEvents.clear();
-    _cachedFilteredEvents = null;
-    _cachedEventsKeyMap = null;
+    _invalidateEventsCache();
     showEmojiPicker = false;
   });
 
@@ -2203,8 +2274,7 @@ class ChatController extends State<ChatPageWithRoom>
     _scrollAnchorEventId = null;
     if (hasNew) {
       _scrolledUp.value = false;
-      _cachedFilteredEvents = null;
-      _cachedEventsKeyMap = null;
+      _invalidateEventsCache();
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted || !scrollController.hasClients) return;
@@ -2337,8 +2407,7 @@ class ChatController extends State<ChatPageWithRoom>
     final eventId = key.value;
     if (eventId is! String) return null;
     final index = eventsKeyMap[eventId];
-    if (index == null || index >= newEventCount) return null;
-    return index;
+    return preCenterChildIndex(index, newEventCount);
   }
 
   void onInputBarSubmitted(_) {
