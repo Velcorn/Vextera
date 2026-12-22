@@ -7,6 +7,7 @@ import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat/chat.dart';
 import 'package:extera_next/utils/date_time_extension.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/room_verified_extension.dart';
 import 'package:extera_next/utils/stream_extension.dart';
@@ -124,7 +125,7 @@ class ChatAppBarTitle extends StatelessWidget {
                       child: controller.thread == null
                           ? Avatar(
                               mxContent: room.avatar,
-                              name: room.getLocalizedDisplayname(
+                              name: room.vexteraDisplayname(
                                 MatrixLocals(L10n.of(context)),
                               ),
                               size: 28,
@@ -147,7 +148,7 @@ class ChatAppBarTitle extends StatelessWidget {
                     Flexible(
                       child: Text(
                         controller.thread == null
-                            ? room.getLocalizedDisplayname(
+                            ? room.vexteraDisplayname(
                                 MatrixLocals(L10n.of(context)),
                               )
                             : '${controller.thread!.rootEvent.senderFromMemoryOrFallback.displayName ?? controller.thread!.rootEvent.senderId}: ${controller.thread!.rootEvent.text}',
@@ -225,7 +226,7 @@ class ChatAppBarTitle extends StatelessWidget {
                   child: controller.thread == null
                       ? Avatar(
                           mxContent: room.avatar,
-                          name: room.getLocalizedDisplayname(
+                          name: room.vexteraDisplayname(
                             MatrixLocals(L10n.of(context)),
                           ),
                           size: 32,
@@ -251,7 +252,7 @@ class ChatAppBarTitle extends StatelessWidget {
                     children: [
                       Text(
                         controller.thread == null
-                            ? room.getLocalizedDisplayname(
+                            ? room.vexteraDisplayname(
                                 MatrixLocals(L10n.of(context)),
                               )
                             : '${controller.thread!.rootEvent.senderFromMemoryOrFallback.displayName ?? controller.thread!.rootEvent.senderId}: ${controller.thread!.rootEvent.text}',

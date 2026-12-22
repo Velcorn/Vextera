@@ -13,6 +13,7 @@ import 'package:extera_next/pages/chat_details/chat_details_view.dart';
 import 'package:extera_next/pages/settings/settings.dart';
 import 'package:extera_next/utils/clean_exif.dart';
 import 'package:extera_next/utils/file_selector.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/show_modal_action_popup.dart';
@@ -43,6 +44,23 @@ class ChatDetailsController extends State<ChatDetails> {
       setState(() => displaySettings = !displaySettings);
 
   String? get roomId => widget.roomId;
+
+  void setLocalNameAction() async {
+    final room = Matrix.of(context).client.getRoomById(roomId!)!;
+    final l10n = L10n.of(context);
+    final input = await showTextInputDialog(
+      context: context,
+      title: l10n.localChatName,
+      message: l10n.localChatNameHint,
+      initialText: room.localName ?? '',
+    );
+    if (input == null || !mounted) return;
+    final result = await showFutureLoadingDialog(
+      context: context,
+      future: () => room.setLocalName(input),
+    );
+    if (mounted && result.error == null) setState(() {});
+  }
 
   void setDisplaynameAction() async {
     final room = Matrix.of(context).client.getRoomById(roomId!)!;

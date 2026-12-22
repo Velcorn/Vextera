@@ -10,6 +10,7 @@ import 'package:extera_next/pages/chat_details/chat_details.dart';
 import 'package:extera_next/pages/chat_details/participant_list_item.dart';
 import 'package:extera_next/pages/chat_details/shared_media/shared_media_card.dart';
 import 'package:extera_next/utils/fluffy_share.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/widgets/avatar.dart';
@@ -62,7 +63,7 @@ class ChatDetailsView extends StatelessWidget {
             (room.summary.mInvitedMemberCount ?? 0) +
             (room.summary.mJoinedMemberCount ?? 0);
         final canRequestMoreMembers = members.length < actualMembersCount;
-        final displayname = room.getLocalizedDisplayname(
+        final displayname = room.vexteraDisplayname(
           MatrixLocals(L10n.of(context)),
         );
         return Scaffold(
@@ -168,9 +169,7 @@ class ChatDetailsView extends StatelessWidget {
                                 iconColor: theme.colorScheme.onSurface,
                               ),
                               label: Text(
-                                room.isDirectChat
-                                    ? L10n.of(context).directChat
-                                    : displayname,
+                                displayname,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 18),
@@ -209,6 +208,7 @@ class ChatDetailsView extends StatelessWidget {
                       color: theme.colorScheme.surfaceContainerHigh,
                       borderRadius: borderRadius,
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           ListTile(
                             title: Text(
@@ -229,8 +229,9 @@ class ChatDetailsView extends StatelessWidget {
                                   )
                                 : null,
                           ),
-                          ListTile(
-                            title: SelectableLinkify(
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: SelectableLinkify(
                               text: room.topic.isEmpty
                                   ? L10n.of(context).noChatDescriptionYet
                                   : room.topic,
@@ -291,6 +292,22 @@ class ChatDetailsView extends StatelessWidget {
                     borderRadius: borderRadius,
                     child: Column(
                       children: [
+                        ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: theme.colorScheme.primary,
+                            child: Icon(
+                              Icons.drive_file_rename_outline,
+                              color: theme.colorScheme.onPrimary,
+                            ),
+                          ),
+                          title: Text(L10n.of(context).localChatName),
+                          subtitle: Text(
+                            room.localName ?? L10n.of(context).noLocalChatName,
+                          ),
+                          trailing: const Icon(Icons.edit_outlined),
+                          onTap: controller.setLocalNameAction,
+                        ),
+                        const ListDivider(),
                         if (room.showsGroupSettings) ...[
                           ListTile(
                             leading: CircleAvatar(
@@ -301,9 +318,6 @@ class ChatDetailsView extends StatelessWidget {
                               ),
                             ),
                             title: Text(L10n.of(context).chatThreads),
-                            subtitle: Text(
-                              L10n.of(context).chatThreadsDescription,
-                            ),
                             onTap: () =>
                                 context.push('/rooms/${room.id}/threads'),
                             trailing: const Icon(Icons.chevron_right_outlined),
@@ -328,9 +342,6 @@ class ChatDetailsView extends StatelessWidget {
                         ],
                         ListTile(
                           title: Text(L10n.of(context).chatPrivacy),
-                          subtitle: Text(
-                            L10n.of(context).chatPrivacyDescription,
-                          ),
                           leading: CircleAvatar(
                             backgroundColor: theme.colorScheme.primary,
                             child: Icon(

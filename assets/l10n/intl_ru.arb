@@ -1,35 +1,17 @@
 {
-    "sharedMediaTitle": "Медиа, ссылки и файлы",
+    "localChatName": "Локальное название",
+    "@localChatName": {},
+    "localChatNameHint": "Это название видите только вы. Оставьте пустым для сброса.",
+    "@localChatNameHint": {},
+    "noLocalChatName": "Не задано",
+    "@noLocalChatName": {},
+    "sharedMediaTitle": "Общие медиа",
     "sharedMediaTab": "Медиа",
     "sharedLinksTab": "Ссылки",
     "sharedVoiceTab": "Голосовые",
     "goToMessage": "Перейти к сообщению",
     "save": "Сохранить",
     "chatAdminSettings": "Настройки администратора",
-    "sharedMediaCount": "{count, plural, one{{count} медиафайл} few{{count} медиафайла} many{{count} медиафайлов} other{{count} медиафайла}}",
-    "@sharedMediaCount": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sharedFileCount": "{count, plural, one{{count} файл} few{{count} файла} many{{count} файлов} other{{count} файла}}",
-    "@sharedFileCount": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sharedLinkCount": "{count, plural, one{{count} ссылка} few{{count} ссылки} many{{count} ссылок} other{{count} ссылки}}",
-    "@sharedLinkCount": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
   "jumpToChat": "Перейти к чату...",
   "saveAttachments": "Сохранить вложения",
   "attachmentsSavedAt": "Вложения сохранены в {directory}",
@@ -971,7 +953,6 @@
     "@chatPermissions": {},
     "chatThreads": "Обсуждения",
     "@chatThreads": {},
-    "chatThreadsDescription": "Список всех обсуждений в этой комнате",
     "editDisplayname": "Отображаемое имя",
     "@editDisplayname": {
         "type": "String",
@@ -3691,7 +3672,6 @@
         }
     },
     "chatPrivacy": "Конфиденциальность",
-    "chatPrivacyDescription": "Задайте индивидуальные настройки для этого чата",
     "chatPrivacyTitle": "Конфиденциальность в чате",
     "skipChatBackup": "Резервное копирование",
     "skipChatBackupWarning": "Продолжить без настройки резервного копирования? Вы можете потерять доступ к зашифрованным сообщениям, если смените устройство.",

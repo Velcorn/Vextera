@@ -6,6 +6,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/room_bridge.dart';
@@ -33,7 +34,7 @@ class _ChatQuickSwitcherShortcutState extends State<ChatQuickSwitcherShortcut> {
       filterSoftIgnoredRooms(room);
 
   QuickSwitchRoom _roomOption(Room room, MatrixLocals locals) {
-    final name = room.getLocalizedDisplayname(locals);
+    final name = room.vexteraDisplayname(locals);
     return QuickSwitchRoom(
       id: '${room.client.clientName}:${room.id}',
       name: name,

@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/matrix.dart';
@@ -321,7 +322,7 @@ class _ShareScaffoldDialogState extends State<ShareScaffoldDialog> {
               itemCount: rooms.length,
               itemBuilder: (context, i) {
                 final room = rooms[i];
-                final displayname = room.getLocalizedDisplayname(
+                final displayname = room.vexteraDisplayname(
                   MatrixLocals(L10n.of(context)),
                 );
                 final value = selectedRoomId == room.id;

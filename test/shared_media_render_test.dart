@@ -108,12 +108,43 @@ void main() {
     },
   );
 
+  for (final scenario in _DetailsScenario.values) {
+    testWidgets(
+      'captures full details for ${scenario.name}',
+      (tester) async {
+        final (_, _, _, capture) = await _pumpSharedMedia(
+          tester,
+          scenario: scenario,
+        );
+        final images = find.descendant(
+          of: find.byType(SharedMediaThumbnail),
+          matching: find.byType(Image),
+        );
+        expect(images, findsNWidgets(5));
+        await tester.runAsync(() async {
+          for (final image in tester.widgetList<Image>(images)) {
+            await precacheImage(image.image, capture.currentContext!);
+          }
+        });
+        await tester.pumpAndSettle();
+        await _save(tester, capture, 'details_${scenario.name}');
+        if (scenario == _DetailsScenario.dm) {
+          await tester.tap(find.text('Local name'));
+          await tester.pumpAndSettle();
+          await _save(tester, capture, 'details_localname_dialog');
+        }
+      },
+      skip: !const bool.fromEnvironment('CAPTURE_CHAT_INFO'),
+    );
+  }
+
   testWidgets('renders chat details and the shared-media overview', (
     tester,
   ) async {
     final (room, client, router, capture) = await _pumpSharedMedia(tester);
-    expect(find.text('8 media · 1 file · 5 links'), findsOneWidget);
-    expect(find.text('+3'), findsOneWidget);
+    expect(find.text('8 media · 1 file · 5 links'), findsNothing);
+    expect(find.byType(SharedMediaThumbnail), findsNWidgets(5));
+    expect(find.text('+3'), findsNothing);
     expect(find.text('Threads'), findsNothing);
     expect(find.text('Admin settings'), findsNothing);
     expect(find.text('Custom emojis and stickers'), findsNothing);
@@ -264,9 +295,10 @@ void main() {
 Future<(_Room, _Client, GoRouter, GlobalKey)> _pumpSharedMedia(
   WidgetTester tester, {
   bool openMedia = false,
+  _DetailsScenario? scenario,
 }) async {
   tester.view.devicePixelRatio = _scale;
-  tester.view.physicalSize = const Size(1030, 2290);
+  tester.view.physicalSize = Size(1030, scenario == null ? 2290 : 4000);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
 
@@ -275,7 +307,7 @@ Future<(_Room, _Client, GoRouter, GlobalKey)> _pumpSharedMedia(
   final thumbnails = (await tester.runAsync(_loadFixtures))!;
   final database = _Database();
   final client = _Client(database);
-  final room = _Room(client);
+  final room = scenario == null ? _Room(client) : _DetailsRoom(client, scenario);
   client.rooms.add(room);
   database.events = _events(room, thumbnails);
   addTearDown(client.onRoomState.close);
@@ -399,6 +431,36 @@ class _DirectRoom extends Room {
     bool requestState = true,
     bool? requestProfile,
   }) async => null;
+}
+
+enum _DetailsScenario { dm, group }
+
+class _DetailsRoom extends _Room {
+  final _DetailsScenario scenario;
+
+  _DetailsRoom(super.client, this.scenario) {
+    states.remove('m.bridge');
+    if (scenario == _DetailsScenario.dm) {
+      states.remove(EventTypes.RoomTopic);
+      states.remove(EventTypes.RoomCanonicalAlias);
+      setState(_state(EventTypes.RoomName, {'name': 'Jo Park'}));
+      setState(_state(EventTypes.RoomPowerLevels, {'state_default': 50}));
+      const key = 'im.vextera.local_room_name';
+      roomAccountData[key] = BasicEvent(
+        type: key,
+        content: {'name': 'Jo • Hiking buddy'},
+      );
+      return;
+    }
+    summary = RoomSummary.fromJson({'m.joined_member_count': 5});
+    for (final name in ['Maya Chen', 'Sam Patel', 'Nora Lee']) {
+      final id = '@${name.split(' ').first.toLowerCase()}:example.org';
+      setState(User(id, room: this, displayName: name, membership: 'join'));
+    }
+  }
+
+  @override
+  String? get directChatMatrixID => scenario == _DetailsScenario.dm ? _jo : null;
 }
 
 class _Room extends Room {

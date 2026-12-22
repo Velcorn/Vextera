@@ -11,6 +11,7 @@ import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/room_status_extension.dart';
@@ -175,7 +176,7 @@ class _QuickSwitcherSheet extends StatelessWidget {
                 Expanded(
                   child: _QuickSwitcherItem(
                     room: room,
-                    name: room.getLocalizedDisplayname(locals),
+                    name: room.vexteraDisplayname(locals),
                   ),
                 ),
             ],

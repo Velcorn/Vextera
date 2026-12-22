@@ -16,6 +16,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/bridged_sender.dart';
 import 'package:extera_next/utils/client_download_content_extension.dart';
 import 'package:extera_next/utils/client_manager.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/notification_background_handler.dart';
 import 'package:extera_next/utils/platform_infos.dart';
@@ -255,8 +256,8 @@ class PushHelper {
               removeMarkdown: true,
             );
 
-      final title = event.room.getLocalizedDisplayname(matrixLocals);
-      final roomName = event.room.getLocalizedDisplayname(matrixLocals);
+      final title = event.room.vexteraDisplayname(matrixLocals);
+      final roomName = event.room.vexteraDisplayname(matrixLocals);
 
       final notificationGroupId = event.room.isDirectChat
           ? 'directChats'

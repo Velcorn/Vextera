@@ -9,6 +9,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_list/chat_call_indicator.dart';
 import 'package:extera_next/pages/chat_list/chat_draft_badge.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/membership_extension.dart';
@@ -136,11 +137,16 @@ class _ChatListItemState extends State<ChatListItem> {
     final backgroundColor = widget.activeChat
         ? theme.colorScheme.secondaryContainer
         : Colors.transparent;
-    final displayname = widget.room.getLocalizedDisplayname(
-      MatrixLocals(L10n.of(context)),
-    );
+    final locals = MatrixLocals(L10n.of(context));
+    final displayname = widget.room.vexteraDisplayname(locals);
     final filter = widget.filter;
-    if (filter != null && !displayname.toLowerCase().contains(filter)) {
+    if (filter != null &&
+        !displayname.toLowerCase().contains(filter) &&
+        (widget.room.localName == null ||
+            !widget.room
+                .getLocalizedDisplayname(locals)
+                .toLowerCase()
+                .contains(filter))) {
       return const SizedBox.shrink();
     }
 

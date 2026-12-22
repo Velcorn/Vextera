@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/client_download_content_extension.dart';
 import 'package:extera_next/utils/client_manager.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/utils/privacy_options.dart';
@@ -236,7 +237,7 @@ Future<void> notificationTap(
 
             await FlutterLocalNotificationsPlugin().show(
               id: room.id.hashCode,
-              title: room.getLocalizedDisplayname(MatrixLocals(l10n)),
+              title: room.vexteraDisplayname(MatrixLocals(l10n)),
               body: input,
               notificationDetails: NotificationDetails(
                 android: AndroidNotificationDetails(

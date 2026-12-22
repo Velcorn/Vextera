@@ -1,35 +1,17 @@
 {
-    "sharedMediaTitle": "Media, links & files",
+    "localChatName": "Local name",
+    "@localChatName": {},
+    "localChatNameHint": "Only you will see this name. Leave empty to reset.",
+    "@localChatNameHint": {},
+    "noLocalChatName": "Not set",
+    "@noLocalChatName": {},
+    "sharedMediaTitle": "Shared media",
     "sharedMediaTab": "Media",
     "sharedLinksTab": "Links",
     "sharedVoiceTab": "Voice",
     "goToMessage": "Go to message",
     "save": "Save",
     "chatAdminSettings": "Admin settings",
-    "sharedMediaCount": "{count, plural, one{1 media item} other{{count} media}}",
-    "@sharedMediaCount": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sharedFileCount": "{count, plural, one{1 file} other{{count} files}}",
-    "@sharedFileCount": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "sharedLinkCount": "{count, plural, one{1 link} other{{count} links}}",
-    "@sharedLinkCount": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
   "jumpToChat": "Jump to chat...",
   "saveAttachments": "Save attachments",
   "attachmentsSavedAt": "Attachments saved to {directory}",
@@ -962,7 +944,6 @@
     "@chatPermissions": {},
     "chatThreads": "Threads",
     "@chatThreads": {},
-    "chatThreadsDescription": "See all threads in this room",
     "editDisplayname": "Edit displayname",
     "@editDisplayname": {
         "type": "String",
@@ -3603,7 +3584,6 @@
         }
     },
     "chatPrivacy": "Privacy settings",
-    "chatPrivacyDescription": "Individual privacy settings for this chat",
     "chatPrivacyTitle": "Chat privacy",
     "skipChatBackup": "Skip key backup",
     "skipChatBackupWarning": "Do you want to continue without key backup? You may lose access to your encrypted messages if you change your device.",

@@ -6,6 +6,7 @@ import 'package:extera_next/pages/chat_search/chat_search_files_tab.dart';
 import 'package:extera_next/pages/chat_search/chat_search_images_tab.dart';
 import 'package:extera_next/pages/chat_search/chat_search_message_tab.dart';
 import 'package:extera_next/pages/chat_search/chat_search_page.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/widgets/layouts/max_width_body.dart';
 
@@ -37,7 +38,7 @@ class ChatSearchView extends StatelessWidget {
         titleSpacing: 0,
         title: Text(
           L10n.of(context).searchIn(
-            room.getLocalizedDisplayname(MatrixLocals(L10n.of(context))),
+            room.vexteraDisplayname(MatrixLocals(L10n.of(context))),
           ),
         ),
       ),

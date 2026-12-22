@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:flutter/services.dart';
 
@@ -737,7 +738,7 @@ class ChatListController extends State<ChatList>
       Offset.zero & overlay.size,
     );
 
-    final displayname = room.getLocalizedDisplayname(
+    final displayname = room.vexteraDisplayname(
       MatrixLocals(L10n.of(context)),
     );
 

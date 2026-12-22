@@ -46,6 +46,9 @@ class _Client extends Fake implements Client {
 }
 
 class _Room extends Fake implements Room {
+  @override
+  Map<String, BasicEvent> get roomAccountData => const {};
+
   _Room(
     this.client,
     this.name,

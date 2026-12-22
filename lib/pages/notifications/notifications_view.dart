@@ -7,6 +7,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat/events/message.dart';
 import 'package:extera_next/pages/chat_list/search_title.dart';
 import 'package:extera_next/pages/notifications/notifications.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/widgets/layouts/max_width_body.dart';
 import 'package:extera_next/widgets/matrix.dart';
 
@@ -108,7 +109,7 @@ class NotificationsView extends StatelessWidget {
                         children: [
                           if (showRoomName)
                             SearchTitle(
-                              title: room.getLocalizedDisplayname(),
+                              title: room.vexteraDisplayname(),
                               icon: const Icon(Icons.chat_bubble_outline),
                             ),
                           message,

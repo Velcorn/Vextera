@@ -58,13 +58,6 @@ class _SharedMediaCardState extends State<SharedMediaCard> {
       builder: (context, snapshot) {
         final results = snapshot.data;
         final media = results?.media ?? const <Event>[];
-        final counts = [
-          if (media.isNotEmpty) l10n.sharedMediaCount(media.length),
-          if (results != null && results.files.isNotEmpty)
-            l10n.sharedFileCount(results.files.length),
-          if (results != null && results.links.isNotEmpty)
-            l10n.sharedLinkCount(results.links.length),
-        ];
         final thumbnails = media.take(5).toList();
         return Material(
           clipBehavior: Clip.hardEdge,
@@ -79,7 +72,6 @@ class _SharedMediaCardState extends State<SharedMediaCard> {
                   child: const Icon(Icons.perm_media_outlined),
                 ),
                 title: Text(l10n.sharedMediaTitle),
-                subtitle: counts.isEmpty ? null : Text(counts.join(' · ')),
                 trailing: const Icon(Icons.chevron_right_outlined),
                 onTap: _open,
               ),
@@ -98,9 +90,6 @@ class _SharedMediaCardState extends State<SharedMediaCard> {
                                 : SharedMediaThumbnail(
                                     key: ValueKey(thumbnails[index].eventId),
                                     event: thumbnails[index],
-                                    extraCount: index == 4
-                                        ? media.length - 5
-                                        : 0,
                                     onTap: _open,
                                   ),
                           ),
