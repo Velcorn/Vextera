@@ -169,7 +169,7 @@ void main() {
     router.pop();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Media, links & files'));
+    await tester.tap(find.text('Shared media'));
     await tester.pumpAndSettle();
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('November 2026'), findsOneWidget);
