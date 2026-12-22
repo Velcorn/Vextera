@@ -59,6 +59,10 @@ class BackgroundPush {
   void Function(String errorMsg, {Uri? link})? onFcmError;
   L10n? l10n;
 
+  void _activateClientForRoom(Client client, String roomId) {
+    matrix?.activateClientForRoom(client, roomId);
+  }
+
   Future<void> loadLocale() async {
     final context = matrix?.context;
     l10n ??=
@@ -85,6 +89,7 @@ class BackgroundPush {
         response,
         clients: clients,
         router: FluffyChatApp.router,
+        onOpenRoom: _activateClientForRoom,
         l10n: l10n,
       ),
       onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
@@ -100,6 +105,7 @@ class BackgroundPush {
             NotificationResponseJson.fromJsonString(message),
             clients: clients,
             router: FluffyChatApp.router,
+            onOpenRoom: _activateClientForRoom,
             l10n: l10n,
           );
         } catch (e, s) {
@@ -119,6 +125,7 @@ class BackgroundPush {
               NotificationResponseJson.fromJsonString(message),
               clients: clients,
               router: FluffyChatApp.router,
+              onOpenRoom: _activateClientForRoom,
               l10n: l10n,
             );
           } catch (e, s) {
@@ -413,6 +420,7 @@ class BackgroundPush {
           response,
           clients: clients,
           router: FluffyChatApp.router,
+          onOpenRoom: _activateClientForRoom,
           l10n: l10n,
         );
       }

@@ -116,6 +116,7 @@ void notificationTapBackground(
 Future<void> notificationTap(
   NotificationResponse notificationResponse, {
   GoRouter? router,
+  void Function(Client client, String roomId)? onOpenRoom,
   required List<Client> clients,
   L10n? l10n,
 }) async {
@@ -154,6 +155,7 @@ Future<void> notificationTap(
             .waitForRoomInSync(roomId)
             .timeout(const Duration(seconds: 30));
       }
+      onOpenRoom?.call(client, roomId);
       router.go(
         client.getRoomById(roomId)?.membership == Membership.invite
             ? '/rooms'

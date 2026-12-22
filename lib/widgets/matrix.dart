@@ -105,6 +105,14 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
   late String currentClientSecret;
   RequestTokenResponse? currentThreepidCreds;
 
+  void activateClientForRoom(Client roomClient, String roomId) {
+    if (client == roomClient ||
+        client.getRoomById(roomId)?.membership == Membership.join) {
+      return;
+    }
+    setActiveClient(roomClient);
+  }
+
   void setActiveClient(Client? cl) {
     final i = widget.clients.indexWhere((c) => c == cl);
     if (i != -1) {

@@ -113,6 +113,7 @@ extension LocalNotificationsExtension on MatrixState {
             );
             break;
           case DesktopNotificationActions.openChat:
+            activateClientForRoom(event.room.client, event.room.id);
             context.go('/rooms/${event.room.id}');
             break;
         }
