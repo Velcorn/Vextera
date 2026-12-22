@@ -319,7 +319,8 @@ class BackgroundPush {
     if (!PlatformInfos.isMobile) return;
     final now = DateTime.now();
     final lastRefresh = _lastRefresh;
-    if (lastRefresh != null &&
+    // Android reports resumed on cold start too; setupPush handles startup.
+    if (lastRefresh == null ||
         now.difference(lastRefresh) < const Duration(minutes: 15)) {
       return;
     }
