@@ -405,7 +405,12 @@ class _ChatViewState extends State<ChatView> {
   double? screenHeight;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller.pinnedEvents,
+    builder: _buildChat,
+  );
+
+  Widget _buildChat(BuildContext context, Widget? child) {
     final theme = Theme.of(context);
 
     // Invite view?
@@ -440,7 +445,7 @@ class _ChatViewState extends State<ChatView> {
         future: controller.loadTimelineFuture,
         builder: (BuildContext context, snapshot) {
           var appbarBottomHeight = 0.0;
-          if (controller.room.pinnedEventIds.isNotEmpty) {
+          if (controller.pinnedEvents.events.isNotEmpty) {
             appbarBottomHeight += ChatAppBarListTile.fixedHeight;
           }
 
@@ -513,7 +518,18 @@ class _ChatViewState extends State<ChatView> {
                 preferredSize: Size.fromHeight(appbarBottomHeight),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: [PinnedEvents(controller)],
+                  children: [
+                    PinnedEvents(
+                      events: controller.pinnedEvents.events,
+                      onScroll: (id) => controller.scrollToEventId(id, null),
+                      onUnpin:
+                          controller.room.canSendEvent(
+                            EventTypes.RoomPinnedEvents,
+                          )
+                          ? controller.unpinEvent
+                          : null,
+                    ),
+                  ],
                 ),
               ),
             ),

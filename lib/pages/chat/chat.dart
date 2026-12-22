@@ -24,6 +24,7 @@ import 'package:extera_next/pages/chat/input_bar.dart';
 import 'package:extera_next/pages/chat/events/message.dart';
 import 'package:extera_next/pages/chat/message_context_menu.dart';
 import 'package:extera_next/pages/chat/message_edits_dialog.dart';
+import 'package:extera_next/pages/chat/pinned_events_notifier.dart';
 import 'package:extera_next/pages/chat/recovered_event_dialog.dart';
 import 'package:extera_next/pages/chat/seen_by_row.dart';
 import 'package:extera_next/pages/chat/send_poll_dialog.dart';
@@ -133,6 +134,42 @@ class ChatPageWithRoom extends StatefulWidget {
 class ChatController extends State<ChatPageWithRoom>
     with WidgetsBindingObserver {
   Room get room => sendingClient.getRoomById(roomId) ?? widget.room;
+  late PinnedEventsNotifier pinnedEvents;
+
+  void _initPinnedEvents() {
+    pinnedEvents = PinnedEventsNotifier(
+      getIds: () => room.pinnedEventIds,
+      loadEvent: (id) => room.getEventById(id),
+      changes: room.client.onSync.stream.where(_pinsChanged).map<void>((_) {}),
+    )..refresh();
+  }
+
+  bool _pinsChanged(SyncUpdate sync) {
+    final update = sync.rooms?.join?[roomId];
+    if (update == null) return false;
+    var changed = false;
+    for (final event in [...?update.state, ...?update.timeline?.events]) {
+      if (event.type == EventTypes.RoomPinnedEvents) changed = true;
+      if (event.type == EventTypes.Redaction) {
+        final id = event.redacts ?? event.content['redacts'];
+        if (id is String) pinnedEvents.markRedacted(id);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  @override
+  void didUpdateWidget(ChatPageWithRoom oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.room.id != roomId ||
+        oldWidget.room.client != widget.room.client) {
+      pinnedEvents.dispose();
+      sendingClient = widget.room.client;
+      _initPinnedEvents();
+    }
+  }
+
   bool get showThreadRoots => (widget.showThreadRoots ?? false);
   Thread? get thread =>
       sendingClient.getRoomById(roomId)?.threads[threadRootEventId] ??
@@ -623,6 +660,7 @@ class ChatController extends State<ChatPageWithRoom>
       _ => .bubbles,
     };
     sendingClient = widget.room.client;
+    _initPinnedEvents();
     readMarkerEventId = room.hasNewMessages ? room.fullyRead : '';
     WidgetsBinding.instance.addObserver(this);
     _tryLoadTimeline();
@@ -814,6 +852,8 @@ class ChatController extends State<ChatPageWithRoom>
     } else {
       await _loadThreadTimeline(eventContextId: eventContextId);
     }
+    // Loading the timeline runs room.postLoad(), which can populate pin IDs.
+    pinnedEvents.refresh();
     timeline!.requestKeys(onlineKeyBackupOnly: false);
     if (room.markedUnread) room.markUnread(false);
 
@@ -988,6 +1028,7 @@ class ChatController extends State<ChatPageWithRoom>
 
   @override
   void dispose() {
+    pinnedEvents.dispose();
     _scrolledUp.dispose();
     floatingDateNotifier.dispose();
     timeline?.cancelSubscriptions();
@@ -1031,7 +1072,11 @@ class ChatController extends State<ChatPageWithRoom>
     );
 
     // then set the new sending client
-    setState(() => sendingClient = c);
+    setState(() {
+      pinnedEvents.dispose();
+      sendingClient = c;
+      _initPinnedEvents();
+    });
   }
 
   void setActiveClient(Client c) => setState(() {

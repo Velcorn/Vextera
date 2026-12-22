@@ -1,34 +1,33 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/generated/l10n/l10n.dart';
-import 'package:extera_next/pages/chat/chat.dart';
 import 'package:extera_next/pages/chat/chat_app_bar_list_tile.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/show_modal_action_popup.dart';
-import 'package:extera_next/widgets/future_loading_dialog.dart';
 
 class PinnedEvents extends StatelessWidget {
-  final ChatController controller;
+  final List<Event> events;
+  final ValueChanged<String> onScroll;
+  final ValueChanged<String>? onUnpin;
 
-  const PinnedEvents(this.controller, {super.key});
+  const PinnedEvents({
+    required this.events,
+    required this.onScroll,
+    this.onUnpin,
+    super.key,
+  });
+
+  String _label(BuildContext context, Event event) =>
+      event.calcLocalizedBodyFallback(
+        MatrixLocals(L10n.of(context)),
+        withSenderNamePrefix: true,
+        hideReply: true,
+      );
 
   Future<void> _displayPinnedEventsDialog(BuildContext context) async {
-    final eventsResult = await showFutureLoadingDialog(
-      context: context,
-      future: () => Future.wait(
-        controller.room.pinnedEventIds.map(
-          (eventId) => controller.room.getEventById(eventId),
-        ),
-      ),
-    );
-    final events = eventsResult.result;
-    if (events == null) return;
-
     final eventId = events.length == 1
-        ? events.single?.eventId
+        ? events.single.eventId
         : await showModalActionPopup<String>(
             context: context,
             title: L10n.of(context).pin,
@@ -36,58 +35,33 @@ class PinnedEvents extends StatelessWidget {
             actions: events
                 .map(
                   (event) => AdaptiveModalAction(
-                    value: event?.eventId ?? '',
+                    value: event.eventId,
                     icon: const Icon(Icons.push_pin_outlined),
-                    label:
-                        event?.calcLocalizedBodyFallback(
-                          MatrixLocals(L10n.of(context)),
-                          withSenderNamePrefix: true,
-                          hideReply: true,
-                        ) ??
-                        'UNKNOWN',
+                    label: _label(context, event),
                   ),
                 )
                 .toList(),
           );
 
-    if (eventId != null) controller.scrollToEventId(eventId, null);
+    if (context.mounted && eventId != null) onScroll(eventId);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    final pinnedEventIds = controller.room.pinnedEventIds;
-
-    if (pinnedEventIds.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return FutureBuilder<Event?>(
-      future: controller.room.getEventById(pinnedEventIds.last),
-      builder: (context, snapshot) {
-        final event = snapshot.data;
-        return ChatAppBarListTile(
-          title:
-              event?.calcLocalizedBodyFallback(
-                MatrixLocals(L10n.of(context)),
-                withSenderNamePrefix: true,
-                hideReply: true,
-              ) ??
-              L10n.of(context).loadingPleaseWait,
-          leading: IconButton(
-            splashRadius: 18,
-            iconSize: 18,
-            color: theme.colorScheme.onSurfaceVariant,
-            icon: const Icon(Icons.push_pin),
-            tooltip: L10n.of(context).unpin,
-            onPressed: controller.room.canSendEvent(EventTypes.RoomPinnedEvents)
-                ? () => controller.unpinEvent(event!.eventId)
-                : null,
-          ),
-          onTap: () => _displayPinnedEventsDialog(context),
-        );
-      },
+    if (events.isEmpty) return const SizedBox.shrink();
+    final event = events.last;
+    final unpin = onUnpin;
+    return ChatAppBarListTile(
+      title: _label(context, event),
+      leading: IconButton(
+        splashRadius: 18,
+        iconSize: 18,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        icon: const Icon(Icons.push_pin),
+        tooltip: L10n.of(context).unpin,
+        onPressed: unpin == null ? null : () => unpin(event.eventId),
+      ),
+      onTap: () => _displayPinnedEventsDialog(context),
     );
   }
 }
