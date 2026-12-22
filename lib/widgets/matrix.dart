@@ -448,6 +448,9 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     Logs().v('AppLifecycleState = $state');
+    if (state == AppLifecycleState.resumed) {
+      unawaited(backgroundPush?.refreshPush());
+    }
     final foreground =
         state != AppLifecycleState.inactive &&
         state != AppLifecycleState.paused;

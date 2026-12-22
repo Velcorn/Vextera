@@ -55,6 +55,7 @@ class BackgroundPush {
   List<Client> clients;
   MatrixState? matrix;
   String? _fcmToken;
+  DateTime? _lastRefresh;
   void Function(String errorMsg, {Uri? link})? onFcmError;
   L10n? l10n;
 
@@ -314,6 +315,40 @@ class BackgroundPush {
     }
   }
 
+  Future<void> refreshPush() async {
+    if (!PlatformInfos.isMobile) return;
+    final now = DateTime.now();
+    final lastRefresh = _lastRefresh;
+    if (lastRefresh != null &&
+        now.difference(lastRefresh) < const Duration(minutes: 15)) {
+      return;
+    }
+    _lastRefresh = now;
+
+    try {
+      if (!PlatformInfos.isIOS &&
+          (await UnifiedPush.getDistributor()) != null) {
+        for (final client in clients) {
+          if (client.isLogged()) {
+            await _registerUp(client.clientName);
+          }
+        }
+      } else if (_fcmToken?.isNotEmpty ?? false) {
+        for (final client in clients) {
+          if (client.isLogged()) {
+            await setupPusher(
+              gatewayUrl: AppSettings.pushNotificationsGatewayUrl.value,
+              token: _fcmToken,
+              client: client,
+            );
+          }
+        }
+      }
+    } catch (e, s) {
+      Logs().w('[Push] Unable to refresh push', e, s);
+    }
+  }
+
   final pusherDataMessageFormat = Platform.isAndroid
       ? 'android'
       : Platform.isIOS
@@ -323,6 +358,7 @@ class BackgroundPush {
   static bool _wentToRoomOnStartup = false;
 
   Future<void> setupPush(List<Client> clients) async {
+    _lastRefresh = DateTime.now();
     Logs().d("SetupPush");
     this.clients = clients;
 
