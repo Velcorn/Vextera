@@ -9,13 +9,27 @@ import 'package:extera_next/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog
 import 'package:extera_next/widgets/future_loading_dialog.dart';
 import 'matrix.dart';
 
-enum ChatPopupMenuActions { details, mute, unmute, emote, leave, search }
+enum ChatPopupMenuActions {
+  details,
+  mute,
+  unmute,
+  emote,
+  leave,
+  search,
+  jumpToDate,
+}
 
 class ChatSettingsPopupMenu extends StatefulWidget {
   final Room room;
   final bool displayChatDetails;
+  final VoidCallback? onJumpToDate;
 
-  const ChatSettingsPopupMenu(this.room, this.displayChatDetails, {super.key});
+  const ChatSettingsPopupMenu(
+    this.room,
+    this.displayChatDetails, {
+    super.key,
+    this.onJumpToDate,
+  });
 
   @override
   ChatSettingsPopupMenuState createState() => ChatSettingsPopupMenuState();
@@ -95,6 +109,9 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
               case ChatPopupMenuActions.search:
                 context.go('/rooms/${widget.room.id}/search');
                 break;
+              case ChatPopupMenuActions.jumpToDate:
+                widget.onJumpToDate?.call();
+                break;
             }
           },
           itemBuilder: (BuildContext context) => [
@@ -141,6 +158,17 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                 ],
               ),
             ),
+            if (widget.onJumpToDate != null)
+              PopupMenuItem<ChatPopupMenuActions>(
+                value: ChatPopupMenuActions.jumpToDate,
+                child: Row(
+                  children: [
+                    const Icon(Icons.calendar_month_outlined),
+                    const SizedBox(width: 12),
+                    Text(L10n.of(context).jumpToDate),
+                  ],
+                ),
+              ),
             PopupMenuItem<ChatPopupMenuActions>(
               value: ChatPopupMenuActions.leave,
               child: Row(

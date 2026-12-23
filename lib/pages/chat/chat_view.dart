@@ -36,6 +36,7 @@ import 'package:extera_next/widgets/mini_audio_player.dart';
 import 'package:extera_next/widgets/unread_rooms_badge.dart';
 import 'chat_emoji_picker.dart';
 import 'chat_input_row.dart';
+import 'jump_to_date.dart';
 
 enum _EventContextAction {
   info,
@@ -214,7 +215,13 @@ class _ChatViewState extends State<ChatView> {
               tooltip: L10n.of(context).placeCall,
             ),
         EncryptionButton(controller.room),
-        ChatSettingsPopupMenu(controller.room, true),
+        ChatSettingsPopupMenu(
+          controller.room,
+          true,
+          onJumpToDate: controller.thread == null
+              ? () => showJumpToDate(context, controller)
+              : null,
+        ),
       ];
     }
     return [];
@@ -695,8 +702,44 @@ class _ChatViewState extends State<ChatView> {
                                               28,
                                             ),
                                             child: Padding(
-                                              padding: const .symmetric(horizontal: 16.0, vertical: 12.0),
+                                              padding: const .symmetric(
+                                                horizontal: 16.0,
+                                                vertical: 12.0,
+                                              ),
                                               child: Row(
+                                                spacing: 12,
+                                                children: [
+                                                  Icon(
+                                                    Icons.block_outlined,
+                                                    color:
+                                                        theme.colorScheme.error,
+                                                  ),
+                                                  Expanded(
+                                                    child: Text(
+                                                      L10n.of(
+                                                        context,
+                                                      ).youHaveBeenBannedFromThisChat,
+                                                    ),
+                                                  ),
+                                                  TextButton(
+                                                    onPressed: controller
+                                                        .forgetChatAction,
+                                                    child: Text(
+                                                      L10n.of(
+                                                        context,
+                                                      ).forgetChat,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          )
+                                        : Padding(
+                                            padding: const .symmetric(
+                                              horizontal: 16.0,
+                                              vertical: 12.0,
+                                            ),
+                                            child: Row(
                                               spacing: 12,
                                               children: [
                                                 Icon(
@@ -720,34 +763,7 @@ class _ChatViewState extends State<ChatView> {
                                                 ),
                                               ],
                                             ),
-                                            ),
-                                          )
-                                        : Padding(
-                                          padding: const .symmetric(horizontal: 16.0, vertical: 12.0),
-                                          child: Row(
-                                            spacing: 12,
-                                            children: [
-                                              Icon(
-                                                Icons.block_outlined,
-                                                color: theme.colorScheme.error,
-                                              ),
-                                              Expanded(
-                                                child: Text(
-                                                  L10n.of(
-                                                    context,
-                                                  ).youHaveBeenBannedFromThisChat,
-                                                ),
-                                              ),
-                                              TextButton(
-                                                onPressed:
-                                                    controller.forgetChatAction,
-                                                child: Text(
-                                                  L10n.of(context).forgetChat,
-                                                ),
-                                              ),
-                                            ],
                                           ),
-                                        ),
                                   )
                                 : controller.room.isExtinct &&
                                       !AppSettings.alwaysShowInputBar.value

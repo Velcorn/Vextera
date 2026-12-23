@@ -4435,5 +4435,9 @@
     "quickSwitcherRecent": "Недавние",
     "quickSwitcherOwnActivityOnly": "Быстрый переключатель: только мои чаты",
     "quickSwitcherOwnActivityOnlyDescription": "Показывать только чаты, где вы недавно отправляли сообщение или реакцию",
+    "jumpToDate": "Перейти к дате",
+    "beginningOfChat": "Начало чата",
+    "pickADate": "Выбрать дату...",
+    "jumpToDateNotSupported": "Ваш сервер не поддерживает переход к дате.",
     "profileInfoNotLoaded": "Часть информации профиля не загружена: пользователь игнорируется или забанен."
 }

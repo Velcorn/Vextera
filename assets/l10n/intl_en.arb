@@ -4382,6 +4382,10 @@
     "quickSwitcherRecent": "Recent",
     "quickSwitcherOwnActivityOnly": "Quick switcher: only my chats",
     "quickSwitcherOwnActivityOnlyDescription": "Show only chats where you recently sent a message or reaction",
+    "jumpToDate": "Jump to date",
+    "beginningOfChat": "Beginning of chat",
+    "pickADate": "Pick a date...",
+    "jumpToDateNotSupported": "Your server doesn't support jumping to a date.",
     "profileInfoNotLoaded": "Some profile information was not loaded because this user is ignored or banned.",
     "@profileInfoNotLoaded": {}
 }
