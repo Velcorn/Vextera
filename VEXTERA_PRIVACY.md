@@ -46,6 +46,11 @@ to share your current location, the app reads it from your device and sends the
 coordinates to the room over Matrix. Android call integration also uses audio,
 Bluetooth, phone and foreground service permissions.
 
+Optional notification access lets Vextera match its colors to the current song
+on Android. Vextera uses this permission only to get cover art from media
+sessions and does not read notifications. It processes covers in memory without
+storing or sending them.
+
 On Linux, Vextera uses the desktop notification service for local notifications
 and the system keyring for database key storage.
 

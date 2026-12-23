@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
             engine?.let { return it }
             val eng = FlutterEngine(context, emptyArray(), true, false)
             registerLauncherIconChannel(eng, context.applicationContext)
+            SongColorsChannel(context.applicationContext, eng.dartExecutor.binaryMessenger)
             engine = eng
             return eng
         }

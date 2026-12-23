@@ -202,6 +202,20 @@ class SettingsStyleView extends StatelessWidget {
                       trailing: const Icon(Icons.chevron_right),
                       onTap: controller.setSchemeVariant,
                     ).withSettingsSearchAnchor('colorPalette'),
+                    if (PlatformInfos.isAndroid) ...[
+                      const ListDivider(),
+                      SwitchListTile.adaptive(
+                        title: Text(L10n.of(context).songColors),
+                        subtitle: Text(
+                          controller.songColorsEnabled &&
+                                  controller.songAccessMissing
+                              ? L10n.of(context).songColorsNoAccess
+                              : L10n.of(context).songColorsDesc,
+                        ),
+                        value: controller.songColorsEnabled,
+                        onChanged: controller.setSongColors,
+                      ).withSettingsSearchAnchor('songColors'),
+                    ],
                     if (controller.minimalLauncherIcon != null) ...[
                       const ListDivider(),
                       SwitchListTile.adaptive(

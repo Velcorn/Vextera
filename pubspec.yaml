@@ -68,6 +68,7 @@ dependencies:
   latext: ^0.5.1
   latlong2: ^0.10.1
   linkify: ^5.0.0
+  material_color_utilities: ^0.13.0
   material_ui: ^1.2.0
   matrix:
     path: ../matrix-dart-sdk

@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/utils/color_value.dart';
+import 'package:extera_next/utils/song_colors.dart';
 
 class ThemeBuilder extends StatefulWidget {
   final Widget Function(
@@ -41,6 +43,19 @@ class ThemeBuilder extends StatefulWidget {
 }
 
 class ThemeController extends State<ThemeBuilder> {
+  final songColors = SongColors();
+
+  Future<void> setSongColors(bool enabled) async {
+    await songColors.setEnabled(enabled);
+    await AppSettings.songColors.setItem(enabled);
+  }
+
+  @override
+  void dispose() {
+    songColors.dispose();
+    super.dispose();
+  }
+
   SharedPreferences? _sharedPreferences;
   ThemeMode? _themeMode;
   Color? _primaryColor;
@@ -69,6 +84,11 @@ class ThemeController extends State<ThemeBuilder> {
     final preferences = _sharedPreferences ??=
         await SharedPreferences.getInstance();
 
+    if (!mounted) return;
+    await songColors.setEnabled(
+      preferences.getBool(AppSettings.songColors.key) ?? false,
+    );
+    if (!mounted) return;
     final rawThemeMode = preferences.getString(widget.themeModeSettingsKey);
     final rawColor = preferences.getInt(widget.primaryColorSettingsKey);
     final rawPureBlack = preferences.getBool(widget.pureBlackSettingsKey);
@@ -169,14 +189,17 @@ class ThemeController extends State<ThemeBuilder> {
     return Provider(
       create: (_) => this,
       child: DynamicColorBuilder(
-        builder: (light, _) => widget.builder(
-          context,
-          themeMode,
-          primaryColor ?? light?.primary,
-          variant,
-          pureBlack,
-          twemoji,
-          dracula,
+        builder: (light, _) => ValueListenableBuilder<SongSeed?>(
+          valueListenable: songColors.seed,
+          builder: (context, song, _) => widget.builder(
+            context,
+            themeMode,
+            song?.color ?? primaryColor ?? light?.primary,
+            song?.variant ?? variant,
+            pureBlack,
+            twemoji,
+            dracula,
+          ),
         ),
       ),
     );

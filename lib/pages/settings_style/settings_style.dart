@@ -16,7 +16,9 @@ import 'package:extera_next/pages/chat/events/read_receipt_style.dart';
 import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
 import 'package:extera_next/utils/file_selector.dart';
 import 'package:extera_next/utils/launcher_icon.dart';
+import 'package:extera_next/utils/song_colors.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/show_list_choose_dialog.dart';
+import 'package:extera_next/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:extera_next/widgets/future_loading_dialog.dart';
 import 'package:extera_next/widgets/theme_builder.dart';
@@ -82,7 +84,51 @@ class SettingsStyle extends StatefulWidget {
   SettingsStyleController createState() => SettingsStyleController();
 }
 
-class SettingsStyleController extends State<SettingsStyle> {
+class SettingsStyleController extends State<SettingsStyle>
+    with WidgetsBindingObserver {
+  bool songColorsEnabled = AppSettings.songColors.value;
+  bool songAccessMissing = false;
+
+  Future<void> _checkSongAccess() async {
+    if (!songColorsEnabled) return;
+    final access = await SongColors.hasAccess();
+    if (mounted) setState(() => songAccessMissing = !access);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkSongAccess();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> setSongColors(bool enabled) async {
+    final needsAccess = enabled && !await SongColors.hasAccess();
+    if (!mounted) return;
+    if (needsAccess) {
+      final l10n = L10n.of(context);
+      final result = await showOkCancelAlertDialog(
+        context: context,
+        title: l10n.songColorsAccessTitle,
+        message: l10n.songColorsAccessDesc,
+        okLabel: l10n.songColorsOpenSettings,
+        cancelLabel: l10n.cancel,
+      );
+      if (!mounted || result != OkCancelResult.ok) return;
+    }
+    await ThemeController.of(context).setSongColors(enabled);
+    if (!mounted) return;
+    setState(() {
+      songColorsEnabled = enabled;
+      songAccessMissing = needsAccess;
+    });
+    if (needsAccess) await SongColors.openAccessSettings();
+  }
+
   void setChatColor(Color? color) async {
     ThemeController.of(context).setPrimaryColor(color);
   }
@@ -93,6 +139,10 @@ class SettingsStyleController extends State<SettingsStyle> {
   @override
   void initState() {
     super.initState();
+    if (SongColors.isSupported) {
+      WidgetsBinding.instance.addObserver(this);
+      _checkSongAccess();
+    }
     _loadWallpaperConfig();
     _loadMessageStyleSetting();
     _loadLauncherIcon();

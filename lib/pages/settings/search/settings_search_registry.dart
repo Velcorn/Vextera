@@ -105,6 +105,13 @@ List<SettingsSearchEntry> settingsSearchEntries(BuildContext context) {
     ),
     SettingsSearchEntry(
       'style',
+      'songColors',
+      l10n.songColors,
+      l10n.songColorsDesc,
+      visible: _android,
+    ),
+    SettingsSearchEntry(
+      'style',
       'avatarBorderRadius',
       l10n.avatarBorderRadius,
       l10n.changeTheme,
