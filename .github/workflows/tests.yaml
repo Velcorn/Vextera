@@ -1,0 +1,73 @@
+name: Tests
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.47.9
+  SDK_REPO: https://source.extera.xyz/Extera/matrix-dart-sdk.git
+  SDK_BRANCH: dev
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git fetch origin +refs/heads/main:refs/remotes/origin/main
+      - run: git clone --depth 1 -b "$SDK_BRANCH" "$SDK_REPO" ../matrix-dart-sdk
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
+      - run: flutter test --coverage
+      - name: Summarize Vextera coverage
+        run: |
+          echo '### Vextera coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/vextera/coverage.py coverage/lcov.info --badge coverage.json coverage | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v5
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        with:
+          name: coverage-badge
+          path: coverage.json
+          if-no-files-found: error
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: coverage-badge
+      - name: Publish orphan badge branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b badges
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add coverage.json
+          git commit -m 'chore: update coverage badge'
+          gh auth setup-git
+          git push --force "https://github.com/$GITHUB_REPOSITORY.git" badges

@@ -10,9 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/config/routes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat_list/own_avatar.dart';
 import 'package:extera_next/pages/settings/settings.dart';
 import 'package:extera_next/pages/settings/settings_accounts_section.dart';
 import 'package:extera_next/pages/settings_password/settings_password.dart';
+import 'package:extera_next/utils/add_account.dart';
+import 'package:extera_next/utils/set_own_status.dart';
+import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/matrix.dart';
 
 class _Client extends Fake implements Client {
@@ -21,6 +25,30 @@ class _Client extends Fake implements Client {
   final String displayName;
 
   _Client(this.userID, this.displayName);
+
+  @override
+  PresenceType? syncPresence;
+
+  (String, PresenceType, String?)? update;
+
+  @override
+  Future<CachedPresence> fetchCurrentPresence(
+    String userId, {
+    bool fetchOnlyFromCached = false,
+  }) async => CachedPresence.fromJson({
+    'user_id': userId,
+    'presence': 'online',
+    'status_msg': 'here',
+  });
+
+  @override
+  Future<void> setPresence(
+    String userId,
+    PresenceType presence, {
+    String? statusMsg,
+  }) async {
+    update = (userId, presence, statusMsg);
+  }
 
   @override
   bool get encryptionEnabled => false;
@@ -134,6 +162,97 @@ Finder _accountRow(String userId) => find.byWidgetPredicate(
 );
 
 void main() {
+  testWidgets(
+    'avatar and status follow the active account and respect cancellation',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await AppSettings.init(loadWebConfigFile: false);
+      final first = _Client('@ana:example.org', 'Ana');
+      final second = _Client('@bea:example.org', 'Bea');
+      final matrix = _Matrix([
+        first,
+        second,
+      ], await SharedPreferences.getInstance());
+      addTearDown(matrix._activeClient.dispose);
+      await tester.pumpWidget(
+        Provider<MatrixState>.value(
+          value: matrix,
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(body: OwnAvatar()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Avatar>(find.byType(Avatar)).name, 'Ana');
+      matrix.setActiveClient(second);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Avatar>(find.byType(Avatar)).name, 'Bea');
+      final context = tester.element(find.byType(OwnAvatar));
+      final l10n = L10n.of(context);
+      final cancelled = setOwnStatus(context);
+      await tester.pumpAndSettle();
+      expect(find.text('here'), findsOneWidget);
+      await tester.tap(find.text(l10n.cancel));
+      await tester.pumpAndSettle();
+      await cancelled;
+      expect(second.update, isNull);
+      final saved = setOwnStatus(context);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'away');
+      await tester.tap(find.text(l10n.unavailable));
+      await tester.tap(find.text(l10n.ok));
+      await tester.pumpAndSettle();
+      await saved;
+      expect(first.update, isNull);
+      expect(second.update, (second.userID, PresenceType.unavailable, 'away'));
+      expect(second.syncPresence, PresenceType.unavailable);
+      expect(AppSettings.presenceStatus.value, 'unavailable');
+    },
+  );
+
+  testWidgets('adding an account opens sign in only after confirmation', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('start')),
+        ),
+        GoRoute(
+          path: '/addaccount/sign_in',
+          builder: (_, _) => const Scaffold(body: Text('sign in')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        routerConfig: router,
+        locale: const Locale('en'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('start'));
+    final l10n = L10n.of(context);
+    for (final response in [l10n.cancel, l10n.next]) {
+      final result = addAccount(context);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(response));
+      await tester.pumpAndSettle();
+      await result;
+      expect(
+        find.text('sign in'),
+        response == l10n.next ? findsOneWidget : findsNothing,
+      );
+    }
+  });
+
   testWidgets(
     'switching accounts refreshes settings without leaving the route',
     (tester) async {

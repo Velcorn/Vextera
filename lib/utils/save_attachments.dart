@@ -27,7 +27,8 @@ Future<File> _newAttachmentFile(String directory, String originalName) async {
   }
 }
 
-Future<void> _writeAttachment(String directory, MatrixFile attachment) async {
+@visibleForTesting
+Future<void> writeAttachment(String directory, MatrixFile attachment) async {
   final file = await _newAttachmentFile(directory, attachment.name);
   try {
     await file.writeAsBytes(attachment.bytes);
@@ -62,7 +63,7 @@ Future<void> saveAttachments(BuildContext context, List<Event> events) async {
       for (final (index, event) in events.indexed) {
         try {
           final attachment = await event.downloadAndDecryptAttachment();
-          await _writeAttachment(destination, attachment);
+          await writeAttachment(destination, attachment);
         } catch (_) {
           failed.add(event.content.tryGet<String>('filename') ?? event.body);
         }

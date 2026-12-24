@@ -28,6 +28,7 @@ cherry-pick it there.
 
 ## CI
 
+- [Tests](.github/workflows/tests.yaml) checks pushes and pull requests to `dev` and publishes coverage on pushes.
 - [`vextera.yaml`](.github/workflows/vextera.yaml) builds and releases the APK
   and Arch package on pushes to `dev`.
 - [`sync_upstream.yaml`](.github/workflows/sync_upstream.yaml) mirrors Extera's

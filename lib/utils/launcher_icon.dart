@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'package:matrix/matrix.dart';
@@ -9,7 +10,10 @@ import 'package:extera_next/utils/platform_infos.dart';
 abstract class LauncherIcon {
   static const _channel = MethodChannel('xyz.extera.next/launcher_icon');
 
-  static bool get isSupported => PlatformInfos.isAndroid;
+  @visibleForTesting
+  static bool? debugSupported;
+
+  static bool get isSupported => debugSupported ?? PlatformInfos.isAndroid;
 
   static Future<bool> isMinimal() async {
     if (!isSupported) return false;

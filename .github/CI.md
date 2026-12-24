@@ -1,5 +1,6 @@
 # CI
 
+- [Tests](workflows/tests.yaml) runs analysis and tests for `dev` and publishes the Vextera coverage badge on pushes.
 - [Vextera builds](workflows/vextera.yaml) builds and publishes the Android APK
   and Arch Linux package on pushes to `dev`. It can also be run manually.
 - [Sync upstream](workflows/sync_upstream.yaml) mirrors upstream into `main`

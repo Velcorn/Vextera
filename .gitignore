@@ -83,3 +83,5 @@ lib/generated
 
 /scripts/translator_config.json
 /android/build
+
+/coverage/
