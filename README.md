@@ -1,4 +1,15 @@
-# Vextera
+<p align="center"><img src="branding/logo.png" width="120" alt="Vextera icon"></p>
+<h1 align="center"><b>Vextera</b></h1>
+<h4 align="center">A Matrix client for Android and Linux, based on Extera.</h4>
+<p align="center">
+    <a href="https://github.com/Velcorn/Vextera/actions/workflows/vextera.yaml"><img src="https://github.com/Velcorn/Vextera/actions/workflows/vextera.yaml/badge.svg?branch=dev" alt="Build"></a>
+    <a href="https://github.com/Velcorn/Vextera/actions/workflows/tests.yaml"><img src="https://github.com/Velcorn/Vextera/actions/workflows/tests.yaml/badge.svg?branch=dev" alt="Tests"></a>
+    <a href="#tests"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FVelcorn%2FVextera%2Fbadges%2Fcoverage.json" alt="Coverage of Vextera code"></a>
+    <a href="https://github.com/Velcorn/Vextera/releases/latest"><img src="https://img.shields.io/github/v/release/Velcorn/Vextera?label=release" alt="Latest release"></a>
+    <img src="https://img.shields.io/badge/platform-Android%20%7C%20Linux-1450A8?style=flat" alt="Android and Linux">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL%20v3-2B6DBE.svg?style=flat" alt="AGPL v3"></a>
+</p>
+<p align="center"><b><a href="https://github.com/Velcorn/Vextera/releases">Releases</a></b> · <a href="VEXTERA_PRIVACY.md">Privacy</a> · <a href="VEXTERA.md">Maintainer notes</a></p>
 
 Vextera is a personal fork of Extera made for my own use, almost entirely vibe
 coded with AI assistance. It is not affiliated with or supported by Extera.
@@ -9,19 +20,29 @@ Use it at your own risk.
 Vextera includes everything Extera has, plus these changes:
 
 **Chat list and navigation**
-- Optional unified chat list across all accounts, titled with the app name.
+- The app logo in the chat list header instead of the app name.
+- Optional unified chat list across all accounts.
   Switch accounts from Settings without leaving it; drafts are kept per account.
 - Bottom navigation for search and settings, with the spaces rail hidden in
   column mode. New-chat button in the app bar and a contextual mark-all-read button.
 - Unread options: start in the Unread tab, or hide it when empty.
 - Draft badges on chats with unsent text.
 - Quick switcher for recent chats: Ctrl+K on desktop, swipe up on the input bar on mobile.
+  It shows who is typing and can be limited to chats you were active in.
+- Local chat names that only you see.
 
 **Bridged chats (Telegram, WhatsApp, Signal, ...)**
 - Small bridge badge on chat avatars and bridge details in message info.
 - A setting to mute notifications from bridged chats.
 - Read receipts that work with bridges: a reaction or reply from the other
   person counts as read, which fixes the stuck single check in Telegram chats.
+
+**Search and history**
+- Discord-style filters when searching in a chat: who sent it (`from:`), what it
+  contains (`has:` link, image, video, file or voice) and when (`before:`,
+  `after:`, `on:`). Add them with buttons or by typing. They work in encrypted
+  chats because messages are checked on your device.
+- Jump to a date or to the beginning of a chat.
 
 **Messaging**
 - Double tap your own message to edit it.
@@ -31,11 +52,16 @@ Vextera includes everything Extera has, plus these changes:
   trimmed chat details page (admin items grouped, unused ones hidden in bridged chats).
   Long-press an item to jump to its message, save or share it; swipe between
   images and videos in the viewer.
-- Voice message recording on Linux and Windows.
+- Voice message recording on Linux and Windows. Voice messages recorded on
+  Android also play in bridged WhatsApp chats.
+- Removing EXIF metadata no longer recompresses the image.
 
 **Settings and look**
 - Search in Settings.
 - Dracula and Dracula AMOLED themes.
+- Colors from the cover of the current song on Android, with
+  [Noxio](https://github.com/Velcorn/Noxio) or any other player that shares its
+  cover. Off by default; needs notification access.
 
 **Linux and Android**
 - Inline video playback on Linux (media_kit/mpv) and saving several files at once.
@@ -59,6 +85,17 @@ Vextera has its own app ID and installs alongside Extera.
 You need Flutter and a checkout of the Matrix Dart SDK at `../matrix-dart-sdk`.
 Run `scripts/vextera/rebrand.sh` before building. GitHub Actions builds and
 publishes releases. See the [maintainer notes](VEXTERA.md) for details.
+
+## Tests
+
+```bash
+flutter test --coverage
+python3 scripts/vextera/coverage.py coverage/lcov.info
+```
+
+GitHub Actions runs the analyzer and the tests on every push to `dev`. The
+coverage badge counts only the source files Vextera adds, not the code that
+comes from Extera.
 
 ## Privacy and license
 
