@@ -4,10 +4,14 @@ name: Vextera builds
 # and an Arch Linux package from source. Builds of dev are published as a
 # release named by date (2026.12.10, then 2026.12.10.1 for a second build that
 # day) and the package goes to the pacman repo in the "arch-repo" release.
+# Docs-only pushes skip builds and releases.
 
 on:
   push:
     branches: [dev]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
     inputs:
       ref:

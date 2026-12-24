@@ -30,7 +30,8 @@ cherry-pick it there.
 
 - [Tests](.github/workflows/tests.yaml) checks pushes and pull requests to `dev` and publishes coverage on pushes.
 - [`vextera.yaml`](.github/workflows/vextera.yaml) builds and releases the APK
-  and Arch package on pushes to `dev`.
+  and Arch package on pushes to `dev`, except pushes that only change docs
+  (`*.md` files and `docs/`).
 - [`sync_upstream.yaml`](.github/workflows/sync_upstream.yaml) mirrors Extera's
   upstream branch into `main` nightly.
 - Upstream's Forgejo Actions workflows, `integrate.yaml` and `release.yaml`,
@@ -54,7 +55,7 @@ untouched to simplify merges.
 
 ## Builds
 
-Every push to `dev` makes a release named by date (calendar versioning, Berlin
+Every push to `dev` that changes more than docs makes a release named by date (calendar versioning, Berlin
 time): `v2026.12.10` for the first build of a day, then `v2026.12.10.1`,
 `v2026.12.10.2` and so on. The release notes list the commits since the
 previous release. The app shows the same version, and the Android version code
