@@ -4387,6 +4387,7 @@
     "verificationCodeSent2": "Код подтверждения был отправлен на Ваш номер телефона. Введите его ниже.",
     "appBarAppearance": "Верхняя панель",
     "appBarAppName": "Приложение",
+    "appBarAppLogo": "Логотип приложения",
     "appBarAccountName": "Аккаунт",
     "useExperimentalGalleries": "Экспериментальные галереи",
     "useExperimentalGalleriesDescription": "Отправлять несколько медиафайлов в одном сообщении.",

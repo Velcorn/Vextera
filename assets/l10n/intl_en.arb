@@ -4294,6 +4294,7 @@
     "floatingInputBar": "Floating input bar",
     "appBarAppearance": "App bar",
     "appBarAppName": "App name",
+    "appBarAppLogo": "App logo",
     "appBarAccountName": "Account name",
     "sendMedia": "Send media",
     "incomingCallFromRoom": "From {room}",

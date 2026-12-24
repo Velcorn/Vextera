@@ -15,6 +15,7 @@ import 'package:extera_next/pages/chat/events/state_message.dart';
 import 'package:extera_next/utils/color_value.dart';
 import 'package:extera_next/utils/dummy_timeline.dart';
 import 'package:extera_next/utils/platform_infos.dart';
+import 'package:extera_next/widgets/app_bar_logo.dart';
 import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/layouts/max_width_body.dart';
 import 'package:extera_next/widgets/list_divider.dart';
@@ -266,13 +267,7 @@ class SettingsStyleView extends StatelessWidget {
                               child: Row(
                                 children: [
                                   if (controller.titleBarText == 'app')
-                                    Text(
-                                      AppConfig.applicationName,
-                                      style: theme.textTheme.titleLarge
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                    )
+                                    const AppBarLogo()
                                   else
                                     FutureBuilder<Profile>(
                                       future: Matrix.of(
@@ -330,7 +325,7 @@ class SettingsStyleView extends StatelessWidget {
                           segments: [
                             ExpressiveButtonSegment(
                               value: 'app',
-                              label: Text(L10n.of(context).appBarAppName),
+                              label: Text(L10n.of(context).appBarAppLogo),
                             ),
                             ExpressiveButtonSegment(
                               value: 'user',

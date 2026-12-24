@@ -9,6 +9,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_list/chat_list.dart';
 import 'package:extera_next/pages/chat_list/client_chooser_button.dart';
 import 'package:extera_next/utils/sync_status_localization.dart';
+import 'package:extera_next/widgets/app_bar_logo.dart';
 import '../../widgets/matrix.dart';
 
 class ChatListHeader extends StatelessWidget {
@@ -102,12 +103,7 @@ class _ChatListHeaderDelegate extends SliverPersistentHeaderDelegate {
                   children: [
                     if (titleMode == 'app' ||
                         (titleMode == 'user' && controller.showAllAccounts))
-                      Text(
-                        AppConfig.applicationName,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      )
+                      const AppBarLogo()
                     else if (titleMode == 'user')
                       FutureBuilder<Profile>(
                         future: client.fetchOwnProfile(),
