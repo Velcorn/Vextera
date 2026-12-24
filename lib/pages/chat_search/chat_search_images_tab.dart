@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat_search/chat_search_retry.dart';
 import 'package:extera_next/pages/chat/events/video_player.dart';
 import 'package:extera_next/pages/image_viewer/image_viewer.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -28,6 +29,9 @@ class ChatSearchImagesTab extends StatelessWidget {
     return StreamBuilder(
       stream: searchStream,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return SearchRetry(onRetry: () => startSearch());
+        }
         final events = snapshot.data?.$1;
         if (searchStream == null || events == null) {
           return Column(
@@ -43,7 +47,9 @@ class ChatSearchImagesTab extends StatelessWidget {
             ],
           );
         }
-        if (events.isEmpty) {
+        if (events.isEmpty &&
+            snapshot.connectionState == ConnectionState.done &&
+            snapshot.data?.$2 == null) {
           return Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

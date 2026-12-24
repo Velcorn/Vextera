@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import 'package:extera_next/pages/chat_search/chat_search_engine.dart';
+import 'package:extera_next/pages/chat_search/chat_search_filter.dart';
 import 'package:extera_next/pages/chat_search/chat_search_view.dart';
 import 'package:extera_next/widgets/matrix.dart';
 
@@ -14,14 +16,6 @@ class ChatSearchPage extends StatefulWidget {
   ChatSearchController createState() => ChatSearchController();
 }
 
-List<Event> _mergeSearchResults(List<Event>? previous, List<Event> found) {
-  final seen = <String>{};
-  return [
-    ...?previous?.where((event) => seen.add(event.eventId)),
-    ...found.where((event) => seen.add(event.eventId)),
-  ];
-}
-
 class ChatSearchController extends State<ChatSearchPage>
     with SingleTickerProviderStateMixin {
   Room? get room => Matrix.of(context).client.getRoomById(widget.roomId);
@@ -29,139 +23,138 @@ class ChatSearchController extends State<ChatSearchPage>
   final TextEditingController searchController = TextEditingController();
   late final TabController tabController;
 
-  Timeline? timeline;
+  ChatSearchFilter filter = ChatSearchFilter();
+  int tab = 0;
+  int searchId = 0;
+  int _generation = 0;
+  String query = '';
+  SearchToken? token;
+  Stream<(List<Event>, String?)>? results;
+  final members = ValueNotifier(<String, User>{});
+  bool _requested = false;
+  static const _memberships = [Membership.join, Membership.leave];
 
-  Stream<(List<Event>, String?)>? searchStream;
-  Stream<(List<Event>, String?)>? galleryStream;
-  Stream<(List<Event>, String?)>? fileStream;
+  Future<void> loadMembers() async {
+    if (_requested) return;
+    _requested = true;
+    final current = room!;
+    members.value = {
+      for (final user in current.getParticipants(_memberships)) user.id: user,
+    };
+    try {
+      final users = await current.requestParticipants(
+        _memberships,
+        false,
+        null,
+        true,
+      );
+      if (mounted) {
+        members.value = {
+          ...members.value,
+          for (final user in users) user.id: user,
+        };
+      }
+    } catch (_) {
+      // Keep cached members available offline.
+      _requested = false;
+    }
+  }
+
+  void _editing() {
+    final next = activeSearchToken(
+      searchController.text,
+      searchController.selection.extentOffset,
+    );
+    final visible = next?.key == 'has' && tab != 0 ? null : next;
+    if (visible == token) return;
+    if (visible?.key == 'from') unawaited(loadMembers());
+    setState(() => token = visible);
+  }
+
+  void apply(ChatSearchFilter next, {bool consume = false}) {
+    final word = token;
+    if (consume && word != null) {
+      final text = searchController.text.replaceRange(word.start, word.end, '');
+      searchController.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: word.start),
+      );
+    }
+    filter = next;
+    restartSearch();
+  }
 
   void restartSearch() {
-    if (searchController.text.isEmpty) {
-      setState(() {
-        searchStream = null;
-      });
-      return;
-    }
-    setState(() {
-      searchStream = const Stream.empty();
-    });
-    WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
-      startMessageSearch();
-    });
+    token = null;
+    query = searchController.text.trim();
+    startSearch();
   }
 
-  void startMessageSearch({
-    String? prevBatch,
-    List<Event>? previousSearchResult,
-  }) async {
-    final timeline = this.timeline ??= await room!.getTimeline();
-
-    if (tabController.index == 0 && searchController.text.isEmpty) {
-      return;
-    }
-
+  void startSearch({String? prevBatch, List<Event>? previousSearchResult}) {
+    if (prevBatch == null) searchId++;
+    final generation = ++_generation;
+    final current = room!;
+    final selected = filter;
+    final index = tab;
+    final matches = _matcher(selected, index, query);
     setState(() {
-      searchStream = timeline
-          .startSearch(
-            searchTerm: searchController.text,
-            prevBatch: prevBatch,
-            requestHistoryCount: 1000,
-            limit: 32,
-          )
-          .map(
-            (result) => (
-              _mergeSearchResults(previousSearchResult, result.$1),
-              result.$2,
-            ),
-          )
-          .asBroadcastStream();
-    });
-  }
-
-  void startGallerySearch({
-    String? prevBatch,
-    List<Event>? previousSearchResult,
-  }) async {
-    final timeline = this.timeline ??= await room!.getTimeline();
-
-    setState(() {
-      galleryStream = timeline
-          .startSearch(
-            searchFunc: (event) => {
-              MessageTypes.Image,
-              MessageTypes.Video,
-            }.contains(event.messageType),
-            prevBatch: prevBatch,
-            requestHistoryCount: 1000,
-            limit: 32,
-          )
-          .map(
-            (result) => (
-              _mergeSearchResults(previousSearchResult, result.$1),
-              result.$2,
-            ),
-          )
-          .asBroadcastStream();
-    });
-  }
-
-  void startFileSearch({
-    String? prevBatch,
-    List<Event>? previousSearchResult,
-  }) async {
-    final timeline = this.timeline ??= await room!.getTimeline();
-
-    setState(() {
-      fileStream = timeline
-          .startSearch(
-            searchFunc: (event) =>
-                event.messageType == MessageTypes.File ||
-                (event.messageType == MessageTypes.Audio &&
-                    !event.content.containsKey('org.matrix.msc3245.voice')),
-            prevBatch: prevBatch,
-            requestHistoryCount: 1000,
-            limit: 32,
-          )
-          .map(
-            (result) => (
-              _mergeSearchResults(previousSearchResult, result.$1),
-              result.$2,
-            ),
-          )
-          .asBroadcastStream();
+      results = index == 0 && query.isEmpty && selected.isEmpty
+          ? null
+          : searchPages(
+              room: current,
+              fetch: (batch) => fetchSearchPage(current, batch, matches),
+              matches: matches,
+              prevBatch: prevBatch,
+              previous: previousSearchResult ?? const [],
+              notBefore: selected.notBefore,
+              isCancelled: () => !mounted || generation != _generation,
+            );
     });
   }
 
   void _onTabChanged() {
-    switch (tabController.index) {
-      case 1:
-        startGallerySearch();
-        break;
-      case 2:
-        startFileSearch();
-        break;
-      default:
-        restartSearch();
-        break;
-    }
+    if (tab == tabController.index) return;
+    tab = tabController.index;
+    restartSearch();
   }
 
   @override
   void initState() {
     super.initState();
-    tabController = TabController(initialIndex: 0, length: 3, vsync: this);
-    tabController.addListener(_onTabChanged);
+    tabController = TabController(length: 3, vsync: this)
+      ..addListener(_onTabChanged);
+    searchController.addListener(_editing);
   }
 
   @override
   void dispose() {
-    tabController.removeListener(_onTabChanged);
+    members.dispose();
     tabController.dispose();
     searchController.dispose();
-    timeline?.cancelSubscriptions();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => ChatSearchView(this);
 }
+
+bool Function(Event) _matcher(
+  ChatSearchFilter selected,
+  int index,
+  String text,
+) => (event) {
+  if (!selected.matches(
+    event,
+    index == 0 ? text : '',
+    includeHas: index == 0,
+  )) {
+    return false;
+  }
+  return switch (index) {
+    1 =>
+      event.messageType == MessageTypes.Image ||
+          event.messageType == MessageTypes.Video,
+    2 => hasContent(event, SearchHas.file),
+    _ => true,
+  };
+};

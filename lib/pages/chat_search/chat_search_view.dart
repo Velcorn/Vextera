@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat_search/chat_search_filter_bar.dart';
 import 'package:extera_next/pages/chat_search/chat_search_files_tab.dart';
 import 'package:extera_next/pages/chat_search/chat_search_images_tab.dart';
 import 'package:extera_next/pages/chat_search/chat_search_message_tab.dart';
@@ -37,7 +38,7 @@ class ChatSearchView extends StatelessWidget {
         leading: const Center(child: BackButton()),
         titleSpacing: 0,
         title: Text(
-          L10n.of(context).searchIn(
+          L10n.of(context).searchFilterRoom(
             room.vexteraDisplayname(MatrixLocals(L10n.of(context))),
           ),
         ),
@@ -52,9 +53,9 @@ class ChatSearchView extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
                 controller: controller.searchController,
-                onSubmitted: (_) => controller.restartSearch(),
+                onSubmitted: (_) => submitSearch(controller),
                 autofocus: true,
-                enabled: controller.tabController.index == 0,
+
                 decoration: InputDecoration(
                   hintText: L10n.of(context).search,
                   prefixIcon: const Icon(Icons.search_outlined),
@@ -71,34 +72,61 @@ class ChatSearchView extends StatelessWidget {
                 ),
               ),
             ),
-            TabBar(
-              controller: controller.tabController,
-              tabs: [
-                Tab(child: Text(L10n.of(context).messages)),
-                Tab(child: Text(L10n.of(context).gallery)),
-                Tab(child: Text(L10n.of(context).files)),
-              ],
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ChatSearchFilterBar(controller),
             ),
             Expanded(
-              child: TabBarView(
-                controller: controller.tabController,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  ChatSearchMessageTab(
-                    searchQuery: controller.searchController.text,
-                    room: room,
-                    startSearch: controller.startMessageSearch,
-                    searchStream: controller.searchStream,
+                  Offstage(
+                    offstage: controller.token != null,
+                    child: Column(
+                      children: [
+                        TabBar(
+                          controller: controller.tabController,
+                          tabs: [
+                            Tab(child: Text(L10n.of(context).messages)),
+                            Tab(child: Text(L10n.of(context).gallery)),
+                            Tab(child: Text(L10n.of(context).files)),
+                          ],
+                        ),
+                        Expanded(
+                          child: TabBarView(
+                            controller: controller.tabController,
+                            children: [
+                              ChatSearchMessageTab(
+                                key: ValueKey((controller.searchId, 0)),
+                                room: room,
+                                startSearch: controller.startSearch,
+                                searchStream: controller.tab == 0
+                                    ? controller.results
+                                    : null,
+                              ),
+                              ChatSearchImagesTab(
+                                key: ValueKey((controller.searchId, 1)),
+                                room: room,
+                                startSearch: controller.startSearch,
+                                searchStream: controller.tab == 1
+                                    ? controller.results
+                                    : null,
+                              ),
+                              ChatSearchFilesTab(
+                                key: ValueKey((controller.searchId, 2)),
+                                room: room,
+                                startSearch: controller.startSearch,
+                                searchStream: controller.tab == 2
+                                    ? controller.results
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  ChatSearchImagesTab(
-                    room: room,
-                    startSearch: controller.startGallerySearch,
-                    searchStream: controller.galleryStream,
-                  ),
-                  ChatSearchFilesTab(
-                    room: room,
-                    startSearch: controller.startFileSearch,
-                    searchStream: controller.fileStream,
-                  ),
+                  if (controller.token != null) SearchSuggestions(controller),
                 ],
               ),
             ),

@@ -4,20 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat_search/chat_search_retry.dart';
 import 'package:extera_next/utils/date_time_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/url_launcher.dart';
 import 'package:extera_next/widgets/avatar.dart';
 
 class ChatSearchMessageTab extends StatelessWidget {
-  final String searchQuery;
   final Room room;
   final Stream<(List<Event>, String?)>? searchStream;
   final void Function({String? prevBatch, List<Event>? previousSearchResult})
   startSearch;
 
   const ChatSearchMessageTab({
-    required this.searchQuery,
     required this.room,
     required this.searchStream,
     required this.startSearch,
@@ -27,9 +26,11 @@ class ChatSearchMessageTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder(
-      key: ValueKey(searchQuery),
       stream: searchStream,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return SearchRetry(onRetry: () => startSearch());
+        }
         final theme = Theme.of(context);
         if (searchStream == null) {
           return Column(
@@ -46,12 +47,17 @@ class ChatSearchMessageTab extends StatelessWidget {
           );
         }
         final events = snapshot.data?.$1 ?? [];
+        if (events.isEmpty &&
+            snapshot.connectionState == ConnectionState.done &&
+            snapshot.data?.$2 == null) {
+          return Center(child: Text(L10n.of(context).nothingFound));
+        }
 
         return SelectionArea(
           child: ListView.separated(
             itemCount: events.length + 1,
             separatorBuilder: (context, _) =>
-                Divider(color: theme.dividerColor, height: 1),
+                Divider(color: theme.colorScheme.outlineVariant, height: 1),
             itemBuilder: (context, i) {
               if (i == events.length) {
                 if (snapshot.connectionState != ConnectionState.done) {
@@ -119,11 +125,19 @@ class _MessageSearchResultListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      onTap: () => context.go(
+        '/${Uri(pathSegments: ['rooms', room.id], queryParameters: {'event': event.eventId})}',
+      ),
       title: Row(
         children: [
-          Avatar(mxContent: sender.avatarUrl, name: displayname, size: 16),
+          Avatar(
+            client: room.client,
+            mxContent: sender.avatarUrl,
+            name: displayname,
+            size: 16,
+          ),
           const SizedBox(width: 8),
-          Text(displayname),
+          Flexible(child: Text(displayname, overflow: TextOverflow.ellipsis)),
           Expanded(
             child: Text(
               ' | ${event.originServerTs.localizedTimeShort(context)}',
@@ -151,12 +165,7 @@ class _MessageSearchResultListTile extends StatelessWidget {
         maxLines: 7,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: IconButton(
-        icon: const Icon(Icons.chevron_right_outlined),
-        onPressed: () => context.go(
-          '/${Uri(pathSegments: ['rooms', room.id], queryParameters: {'event': event.eventId})}',
-        ),
-      ),
+      trailing: const Icon(Icons.chevron_right_outlined),
     );
   }
 }
