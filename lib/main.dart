@@ -16,6 +16,7 @@ import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/utils/client_manager.dart';
 import 'package:extera_next/utils/font_fallback.dart';
+import 'package:extera_next/utils/launcher_icon.dart';
 import 'package:extera_next/utils/notification_background_handler.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/widgets/error_widget.dart';
@@ -103,6 +104,8 @@ void main() async {
 
 /// Fetch the pincode for the applock and start the flutter engine.
 Future<void> startGui(List<Client> clients, SharedPreferences store) async {
+  final iconRead = LauncherIcon.isSupported ? LauncherIcon.isMinimal() : null;
+
   // Fetch the pin for the applock if existing for mobile applications.
   String? pin;
   if (PlatformInfos.isMobile) {
@@ -121,6 +124,7 @@ Future<void> startGui(List<Client> clients, SharedPreferences store) async {
   await firstClient?.roomsLoading;
   Logs().i("Loading account data...");
   await firstClient?.accountDataLoading;
+  await iconRead;
 
   ErrorWidget.builder = (details) => FluffyChatErrorWidget(details);
   Logs().w("${clients.length} clients");

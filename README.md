@@ -20,7 +20,7 @@ Use it at your own risk.
 Vextera includes everything Extera has, plus these changes:
 
 **Chat list and navigation**
-- The app logo in the chat list header instead of the app name.
+- The chat list header shows the app logo instead of the app name and follows the Minimal app icon setting.
 - Optional unified chat list across all accounts.
   Switch accounts from Settings without leaving it; drafts are kept per account.
 - Bottom navigation for search and settings, with the spaces rail hidden in

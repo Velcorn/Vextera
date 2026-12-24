@@ -8,6 +8,7 @@ import 'package:extera_next/utils/song_colors.dart';
 void main() {
   final messenger =
       TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  tearDown(() => LauncherIcon.minimal.value = false);
   testWidgets('launcher reads and switches aliases only on supported devices', (
     tester,
   ) async {
@@ -26,16 +27,23 @@ void main() {
     expect(calls, isEmpty);
     LauncherIcon.debugSupported = true;
     await LauncherIcon.setMinimal(true);
+    expect(LauncherIcon.minimal.value, isTrue);
+    LauncherIcon.minimal.value = false;
     expect(await LauncherIcon.isMinimal(), isTrue);
+    expect(LauncherIcon.minimal.value, isTrue);
     await LauncherIcon.setMinimal(false);
+    expect(LauncherIcon.minimal.value, isFalse);
     expect(icon, 'default');
     expect(calls, ['set', 'get', 'set']);
     messenger.setMockMethodCallHandler(
       channel,
       (call) async => throw PlatformException(code: 'failed'),
     );
+    LauncherIcon.minimal.value = true;
     expect(await LauncherIcon.isMinimal(), isFalse);
-    await LauncherIcon.setMinimal(true);
+    expect(LauncherIcon.minimal.value, isTrue);
+    await LauncherIcon.setMinimal(false);
+    expect(LauncherIcon.minimal.value, isTrue);
   });
   testWidgets('song access fails closed and opens native settings', (
     tester,

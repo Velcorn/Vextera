@@ -10,6 +10,8 @@ import 'package:extera_next/utils/platform_infos.dart';
 abstract class LauncherIcon {
   static const _channel = MethodChannel('xyz.extera.next/launcher_icon');
 
+  static final minimal = ValueNotifier<bool>(false);
+
   @visibleForTesting
   static bool? debugSupported;
 
@@ -18,19 +20,22 @@ abstract class LauncherIcon {
   static Future<bool> isMinimal() async {
     if (!isSupported) return false;
     try {
-      return await _channel.invokeMethod<String>('get') == 'minimal';
+      final icon = await _channel.invokeMethod<String>('get');
+      minimal.value = icon == 'minimal';
+      return minimal.value;
     } catch (e, s) {
       Logs().w('Unable to read launcher icon', e, s);
       return false;
     }
   }
 
-  static Future<void> setMinimal(bool minimal) async {
+  static Future<void> setMinimal(bool enabled) async {
     if (!isSupported) return;
     try {
       await _channel.invokeMethod('set', {
-        'icon': minimal ? 'minimal' : 'default',
+        'icon': enabled ? 'minimal' : 'default',
       });
+      minimal.value = enabled;
     } catch (e, s) {
       Logs().w('Unable to change launcher icon', e, s);
     }
