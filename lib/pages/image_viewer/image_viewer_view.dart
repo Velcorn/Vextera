@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/image_viewer/video_player.dart';
 import 'package:extera_next/utils/clipboard_utils.dart';
@@ -8,6 +9,7 @@ import 'package:extera_next/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/widgets/hover_builder.dart';
 import 'package:extera_next/widgets/mxc_image.dart';
+import 'package:extera_next/widgets/zoomable_viewer.dart';
 import 'image_viewer.dart';
 
 class ImageViewerView extends StatefulWidget {
@@ -23,6 +25,24 @@ class _ImageViewerViewState extends State<ImageViewerView> {
   // Default physics allowing scroll
   ScrollPhysics _pageScrollPhysics = const BouncingScrollPhysics();
 
+  void _settlePage(Duration _) {
+    if (!mounted || _pageScrollPhysics is! NeverScrollableScrollPhysics) return;
+    final controller = widget.controller.pageController;
+    if (!controller.hasClients) return;
+    final page = controller.page;
+    if (page == null || page == page.round()) return;
+    controller.animateToPage(
+      page.round(),
+      duration: FluffyThemes.animationDuration,
+      curve: FluffyThemes.animationCurve,
+    );
+  }
+
+  void _onPageChanged(int index) {
+    _lockScroll(false);
+    widget.controller.onPageChanged(index);
+  }
+
   /// Locks the PageView scroll.
   /// Used when the user starts pinching or is zoomed in.
   void _lockScroll(bool locked) {
@@ -34,6 +54,9 @@ class _ImageViewerViewState extends State<ImageViewerView> {
       setState(() {
         _pageScrollPhysics = newPhysics;
       });
+      if (locked) {
+        WidgetsBinding.instance.addPostFrameCallback(_settlePage);
+      }
     }
   }
 
@@ -101,7 +124,7 @@ class _ImageViewerViewState extends State<ImageViewerView> {
                   // Apply the dynamic physics here
                   physics: _pageScrollPhysics,
                   controller: widget.controller.pageController,
-                  onPageChanged: widget.controller.onPageChanged,
+                  onPageChanged: _onPageChanged,
                   itemCount: widget.controller.allEvents.length,
                   itemBuilder: (context, i) {
                     final event = widget.controller.allEvents[i];
@@ -187,20 +210,6 @@ class _ZoomableImage extends StatefulWidget {
 }
 
 class _ZoomableImageState extends State<_ZoomableImage> {
-  late final TransformationController _transformController;
-
-  @override
-  void initState() {
-    super.initState();
-    _transformController = TransformationController();
-  }
-
-  @override
-  void dispose() {
-    _transformController.dispose();
-    super.dispose();
-  }
-
   void _onSecondaryTapUp(TapUpDetails details) {
     if (!PlatformInfos.isDesktop) return;
     showMenu<int>(
@@ -270,38 +279,18 @@ class _ZoomableImageState extends State<_ZoomableImage> {
 
   @override
   Widget build(BuildContext context) {
-    return InteractiveViewer(
-      transformationController: _transformController,
-      minScale: 1.0,
-      maxScale: 10.0,
-      // When the user puts fingers on screen, disable PageView scroll
-      onInteractionStart: (_) {
-        widget.onZoomStatusChanged(true);
-      },
-      // When interaction ends, check if we are still zoomed in
-      onInteractionEnd: (details) {
-        widget.controller.onInteractionEnds(details);
-
-        // Identity matrix means scale is 1.0 and offset is 0,0
-        final isZoomed = _transformController.value.row0[0] != 1.0;
-        if (!isZoomed) {
-          widget.onZoomStatusChanged(false);
-        }
-      },
-      child: Center(
-        child: Hero(
-          tag: widget.event.eventId,
-          child: GestureDetector(
-            onTap: () {},
-            onSecondaryTapUp: _onSecondaryTapUp,
-            child: MxcImage(
-              key: ValueKey(widget.event.eventId),
-              event: widget.event,
-              fit: BoxFit.contain,
-              isThumbnail: false,
-              animated: true,
-            ),
-          ),
+    return ZoomableViewer(
+      onZoomStatusChanged: widget.onZoomStatusChanged,
+      onInteractionEnd: widget.controller.onInteractionEnds,
+      onSecondaryTapUp: _onSecondaryTapUp,
+      child: Hero(
+        tag: widget.event.eventId,
+        child: MxcImage(
+          key: ValueKey(widget.event.eventId),
+          event: widget.event,
+          fit: BoxFit.contain,
+          isThumbnail: false,
+          animated: true,
         ),
       ),
     );

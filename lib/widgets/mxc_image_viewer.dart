@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'mxc_image.dart';
+import 'zoomable_viewer.dart';
 
 class MxcImageViewer extends StatelessWidget {
   final Uri mxContent;
@@ -30,27 +31,19 @@ class MxcImageViewer extends StatelessWidget {
           ),
           backgroundColor: Colors.transparent,
         ),
-        body: InteractiveViewer(
-          minScale: 1.0,
-          maxScale: 10.0,
+        body: ZoomableViewer(
           onInteractionEnd: (endDetails) {
             if (endDetails.velocity.pixelsPerSecond.dy >
                 MediaQuery.sizeOf(context).height * 1.5) {
               Navigator.of(context, rootNavigator: false).pop();
             }
           },
-          child: Center(
-            child: GestureDetector(
-              // Ignore taps to not go back here:
-              onTap: () {},
-              child: MxcImage(
-                key: ValueKey(mxContent.toString()),
-                uri: mxContent,
-                fit: BoxFit.contain,
-                isThumbnail: false,
-                animated: true,
-              ),
-            ),
+          child: MxcImage(
+            key: ValueKey(mxContent.toString()),
+            uri: mxContent,
+            fit: BoxFit.contain,
+            isThumbnail: false,
+            animated: true,
           ),
         ),
       ),
