@@ -24,7 +24,7 @@ import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/membership_extension.dart';
 import 'package:extera_next/utils/platform_infos.dart';
-import 'package:extera_next/utils/privacy_options.dart';
+import 'package:extera_next/utils/room_read_state.dart';
 import 'package:extera_next/utils/set_own_status.dart';
 import 'package:extera_next/utils/show_scaffold_dialog.dart';
 import 'package:extera_next/utils/show_update_snackbar.dart';
@@ -751,6 +751,7 @@ class ChatListController extends State<ChatList>
         )
         .toList();
 
+    final showsAsUnread = room.showsAsUnread;
     final action = await showMenu<ChatContextAction>(
       context: posContext,
       position: position,
@@ -831,13 +832,13 @@ class ChatListController extends State<ChatList>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  room.markedUnread
+                  showsAsUnread
                       ? Icons.mark_as_unread
                       : Icons.mark_as_unread_outlined,
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  room.markedUnread
+                  showsAsUnread
                       ? L10n.of(context).markAsRead
                       : L10n.of(context).markAsUnread,
                 ),
@@ -1063,7 +1064,8 @@ class ChatListController extends State<ChatList>
       case ChatContextAction.markUnread:
         await showFutureLoadingSnackbar(
           context: context,
-          future: () => room.markUnread(!room.markedUnread),
+          future: () =>
+              showsAsUnread ? room.markAsRead() : room.markUnread(true),
         );
         return;
       case ChatContextAction.mute:
@@ -1235,18 +1237,7 @@ class ChatListController extends State<ChatList>
     final rooms = unreadRooms.toList();
     await showFutureLoadingDialog(
       context: context,
-      future: () => Future.wait(rooms.map(_markRoomAsRead)),
-    );
-  }
-
-  Future<void> _markRoomAsRead(Room room) async {
-    if (room.markedUnread) await room.markUnread(false);
-    final eventId = room.lastEvent?.eventId;
-    if (eventId == null) return;
-    await room.setReadMarker(
-      eventId,
-      mRead: eventId,
-      public: shouldSendPublicReadReceipts(room.client, room.id),
+      future: () => Future.wait(rooms.map((room) => room.markAsRead())),
     );
   }
 
