@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat/chat.dart';
+import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/widgets/background_audio_player.dart';
 import 'package:extera_next/widgets/matrix.dart';
 
@@ -57,10 +58,13 @@ class _Timeline extends RoomTimeline {
 }
 
 class _Room extends Room {
+  @override
+  String? directChatMatrixID;
+
   late final List<Event> events;
   late final timeline = _Timeline(this, events);
 
-  _Room(Client client, int unread)
+  _Room(Client client, int unread, {bool own = false})
     : super(id: '!chat:example.org', client: client) {
     const sender = '@bob:example.org';
     for (final id in [client.userID!, sender]) {
@@ -71,7 +75,7 @@ class _Room extends Room {
       (index) => Event(
         room: this,
         eventId: '\$${unread - index}:example.org',
-        senderId: sender,
+        senderId: own ? client.userID! : sender,
         type: EventTypes.Message,
         originServerTs: DateTime(2026, 1, 1, 12, 0, unread - index),
         content: {'msgtype': MessageTypes.Text, 'body': 'Hello'},
@@ -104,6 +108,7 @@ class _Room extends Room {
 Future<_Room> _open(
   WidgetTester tester,
   int unread, {
+  bool own = false,
   String? reactionSender,
   int reactionSecond = 2,
 }) async {
@@ -111,7 +116,7 @@ Future<_Room> _open(
   SharedPreferences.setMockInitialValues({});
   await AppSettings.init(loadWebConfigFile: false);
   final client = _Client();
-  final room = _Room(client, unread);
+  final room = _Room(client, unread, own: own);
   if (reactionSender != null) {
     room.receiptState.global.latestOwnReceipt = LatestReceiptStateData(
       room.fullyRead,
@@ -165,6 +170,62 @@ Future<_Room> _open(
 }
 
 void main() {
+  test('a bridge bot DM supplies neither activity nor receipts', () {
+    const bot = '@telegrambot:example.org';
+    final room = _Room(_Client(), 0, own: true)..directChatMatrixID = bot;
+    room.events.insert(
+      0,
+      Event(
+        room: room,
+        senderId: bot,
+        eventId: 'bot',
+        type: EventTypes.Message,
+        originServerTs: DateTime.utc(2026),
+        content: {},
+      ),
+    );
+    room.receiptState.global.otherUsers[bot] = LatestReceiptStateData('bot', 1);
+    expect(room.readMessages(room.timeline), isEmpty);
+  });
+
+  testWidgets('receipt-only sync redraws the own message', (tester) async {
+    final room = await _open(tester, 0, own: true);
+    expect(find.byIcon(Icons.check), findsWidgets);
+    expect(find.byIcon(Icons.done_all), findsNothing);
+    const peer = '@bob:example.org';
+    final id = room.events.first.eventId;
+    room.receiptState.global.otherUsers[peer] = LatestReceiptStateData(id, 1);
+    room.client.onSync.add(
+      SyncUpdate.fromJson({
+        'rooms': {
+          'join': {
+            room.id: {
+              'ephemeral': {
+                'events': [
+                  {
+                    'type': 'm.receipt',
+                    'content': {
+                      id: {
+                        'm.read': {
+                          peer: {'ts': 1},
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      }),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.byIcon(Icons.done_all), findsWidgets);
+    expect(room.timeline.markers, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('limited sync shrinks the SDK list while chat stays frozen', (
     tester,
   ) async {

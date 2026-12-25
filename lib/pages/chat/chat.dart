@@ -154,7 +154,11 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void _onSync(SyncUpdate sync) {
-    if (sync.rooms?.join?[roomId]?.timeline?.limited != true) return;
+    final update = sync.rooms?.join?[roomId];
+    if (update?.ephemeral?.any((event) => event.type == 'm.receipt') == true) {
+      setState(() {});
+    }
+    if (update?.timeline?.limited != true) return;
     final current = timeline;
     if (current is! RoomTimeline ||
         current.room != room ||

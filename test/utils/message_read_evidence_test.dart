@@ -43,8 +43,9 @@ void main() {
     },
   );
 
-  test('only reactions and replies from the unverified peer count', () {
+  test('peer reactions and replies cover only older messages', () {
     final raw = [
+      _event('newer'),
       _event(
         'reaction',
         sender: _peer,
@@ -78,50 +79,91 @@ void main() {
 
     expect(
       readMessageIds(raw, senderId: _own, receiptEventIds: {}, peerId: _peer),
-      {'reacted', 'replied'},
+      {'reacted', 'between', 'replied', 'older'},
     );
     expect(readMessageIds(raw, senderId: _own, receiptEventIds: {}), isEmpty);
   });
 
-  test('redactions, fallback replies and bridge statuses are ignored', () {
-    final reaction = _event(
-      'redacted',
-      sender: _peer,
-      type: EventTypes.Reaction,
-      content: {
-        'm.relates_to': {'rel_type': 'm.annotation', 'event_id': 'target'},
-      },
-    );
-    reaction.setRedactionEvent(
-      _event('redaction', sender: _peer, type: EventTypes.Redaction),
-    );
+  test(
+    'fallback replies count while redactions and bridge statuses do not',
+    () {
+      final reaction = _event(
+        'redacted',
+        sender: _peer,
+        type: EventTypes.Reaction,
+        content: {
+          'm.relates_to': {'rel_type': 'm.annotation', 'event_id': 'target'},
+        },
+      );
+      reaction.setRedactionEvent(
+        _event('redaction', sender: _peer, type: EventTypes.Redaction),
+      );
+      final raw = [
+        _event(
+          'status',
+          sender: _peer,
+          type: 'com.beeper.message_send_status',
+          content: {
+            'm.relates_to': {
+              'm.in_reply_to': {'event_id': 'target'},
+            },
+          },
+        ),
+        reaction,
+        _event('unread'),
+        _event(
+          'fallback',
+          sender: _peer,
+          content: {
+            'm.relates_to': {
+              'is_falling_back': true,
+              'm.in_reply_to': {'event_id': 'target'},
+            },
+          },
+        ),
+        _event('target'),
+      ];
+      expect(
+        readMessageIds(raw, senderId: _own, receiptEventIds: {}, peerId: _peer),
+        {'target'},
+      );
+    },
+  );
+
+  for (final type in [
+    EventTypes.Message,
+    EventTypes.Sticker,
+    EventTypes.Encrypted,
+    EventTypes.Reaction,
+  ]) {
+    test('peer $type covers older messages only in DMs', () {
+      final raw = [
+        _event('new'),
+        _event('activity', sender: _peer, type: type),
+        _event('old'),
+      ];
+      expect(
+        readMessageIds(raw, senderId: _own, receiptEventIds: {}, peerId: _peer),
+        {'old'},
+      );
+      expect(readMessageIds(raw, senderId: _own, receiptEventIds: {}), isEmpty);
+    });
+  }
+
+  test('peer edits count in timeline order', () {
     final raw = [
-      reaction,
       _event(
-        'fallback',
+        'edit',
         sender: _peer,
         content: {
-          'm.relates_to': {
-            'is_falling_back': true,
-            'm.in_reply_to': {'event_id': 'target'},
-          },
+          'm.relates_to': {'rel_type': 'm.replace', 'event_id': 'original'},
         },
       ),
-      _event(
-        'status',
-        sender: _peer,
-        type: 'com.beeper.message_send_status',
-        content: {
-          'm.relates_to': {
-            'm.in_reply_to': {'event_id': 'target'},
-          },
-        },
-      ),
-      _event('target'),
+      _event('old'),
     ];
     expect(
       readMessageIds(raw, senderId: _own, receiptEventIds: {}, peerId: _peer),
-      isEmpty,
+      {'old'},
     );
   });
 }

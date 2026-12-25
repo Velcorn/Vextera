@@ -100,12 +100,12 @@ extension RoomStatusExtension on Room {
     return true;
   }
 
-  Set<String> readMessages(Timeline timeline) {
+  Set<String> get readReceiptEventIds {
     final sender = client.userID;
     if (sender == null) return const {};
     final peer = directChatMatrixID;
     final bots = bridgeBots;
-    final receipts = {
+    return {
       for (final scope in [receiptState.global, receiptState.mainThread])
         if (scope != null)
           for (final receipt in scope.otherUsers.entries)
@@ -116,13 +116,47 @@ extension RoomStatusExtension on Room {
                 (peer == null || receipt.key == peer))
               receipt.value.eventId,
     };
+  }
+
+  String? get readActivityPeer {
+    final peer = directChatMatrixID;
+    return peer != null && !bridgeBots.contains(peer) && !isKnownBridgeBot(peer)
+        ? peer
+        : null;
+  }
+
+  Future<bool> hasLaterReceipt(String eventId, Set<String> receipts) async {
+    // The SDK stores synced IDs newest first. Both positions must be known.
+    final ids = await client.database.getEventIdList(this);
+    final index = ids.indexOf(eventId);
+    if (index <= 0) return false;
+    if (ids.take(index).any(receipts.contains)) return true;
+    final peer = readActivityPeer;
+    final sender = client.userID;
+    if (peer == null || sender == null) return false;
+    final count = index.clamp(0, 30);
+    final events = await client.database.getEventList(
+      this,
+      start: index - count,
+      limit: count + 1,
+    );
+    final window = ids.getRange(index - count, index + 1).toSet();
+    return readMessageIds(
+      events.where((event) => window.contains(event.eventId)),
+      senderId: sender,
+      receiptEventIds: receipts,
+      peerId: peer,
+    ).contains(eventId);
+  }
+
+  Set<String> readMessages(Timeline timeline) {
+    final sender = client.userID;
+    if (sender == null) return const {};
     return readMessageIds(
       timeline.events,
       senderId: sender,
-      receiptEventIds: receipts,
-      peerId: peer != null && !bots.contains(peer) && !isKnownBridgeBot(peer)
-          ? peer
-          : null,
+      receiptEventIds: readReceiptEventIds,
+      peerId: readActivityPeer,
     );
   }
 }

@@ -1,6 +1,6 @@
 import 'package:matrix/matrix.dart';
 
-/// Projects receipt positions and direct interactions from a newest-first
+/// Projects receipt positions and DM peer activity from a newest-first
 /// timeline onto the sender's messages.
 Set<String> readMessageIds(
   Iterable<Event> timeline, {
@@ -8,29 +8,24 @@ Set<String> readMessageIds(
   required Set<String> receiptEventIds,
   String? peerId,
 }) {
-  final ownMessages = <String>{};
   final readMessages = <String>{};
-  var reachedReceipt = false;
+  var covered = false;
   for (final event in timeline) {
-    if (receiptEventIds.contains(event.eventId)) reachedReceipt = true;
+    if (receiptEventIds.contains(event.eventId)) covered = true;
     if (event.status != EventStatus.synced) continue;
     if (event.senderId == senderId) {
-      ownMessages.add(event.eventId);
-      if (reachedReceipt) readMessages.add(event.eventId);
-      continue;
+      if (covered) readMessages.add(event.eventId);
+    } else if (event.senderId == peerId &&
+        event.stateKey == null &&
+        !event.redacted &&
+        const {
+          EventTypes.Message,
+          EventTypes.Sticker,
+          EventTypes.Encrypted,
+          EventTypes.Reaction,
+        }.contains(event.type)) {
+      covered = true;
     }
-    if (event.senderId != peerId || event.redacted) continue;
-
-    final target = switch (event.type) {
-      EventTypes.Reaction
-          when event.relationshipType == RelationshipTypes.reaction =>
-        event.relationshipEventId,
-      EventTypes.Message
-          when event.relationshipType != RelationshipTypes.edit =>
-        event.inReplyToEventId(includingFallback: false),
-      _ => null,
-    };
-    if (target != null) readMessages.add(target);
   }
-  return readMessages.intersection(ownMessages);
+  return readMessages;
 }

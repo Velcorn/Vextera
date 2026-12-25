@@ -109,33 +109,29 @@ void main() {
   );
 
   for (final scenario in _DetailsScenario.values) {
-    testWidgets(
-      'captures full details for ${scenario.name}',
-      (tester) async {
-        final (_, _, _, capture) = await _pumpSharedMedia(
-          tester,
-          scenario: scenario,
-        );
-        final images = find.descendant(
-          of: find.byType(SharedMediaThumbnail),
-          matching: find.byType(Image),
-        );
-        expect(images, findsNWidgets(5));
-        await tester.runAsync(() async {
-          for (final image in tester.widgetList<Image>(images)) {
-            await precacheImage(image.image, capture.currentContext!);
-          }
-        });
-        await tester.pumpAndSettle();
-        await _save(tester, capture, 'details_${scenario.name}');
-        if (scenario == _DetailsScenario.dm) {
-          await tester.tap(find.text('Local name'));
-          await tester.pumpAndSettle();
-          await _save(tester, capture, 'details_localname_dialog');
+    testWidgets('captures full details for ${scenario.name}', (tester) async {
+      final (_, _, _, capture) = await _pumpSharedMedia(
+        tester,
+        scenario: scenario,
+      );
+      final images = find.descendant(
+        of: find.byType(SharedMediaThumbnail),
+        matching: find.byType(Image),
+      );
+      expect(images, findsNWidgets(5));
+      await tester.runAsync(() async {
+        for (final image in tester.widgetList<Image>(images)) {
+          await precacheImage(image.image, capture.currentContext!);
         }
-      },
-      skip: !const bool.fromEnvironment('CAPTURE_CHAT_INFO'),
-    );
+      });
+      await tester.pumpAndSettle();
+      await _save(tester, capture, 'details_${scenario.name}');
+      if (scenario == _DetailsScenario.dm) {
+        await tester.tap(find.text('Local name'));
+        await tester.pumpAndSettle();
+        await _save(tester, capture, 'details_localname_dialog');
+      }
+    }, skip: !const bool.fromEnvironment('CAPTURE_CHAT_INFO'));
   }
 
   testWidgets('renders chat details and the shared-media overview', (
@@ -257,6 +253,149 @@ void main() {
     expect(controller.currentEvent.eventId, 'media-3');
   });
 
+  for (final (label, sender, peer, read) in [
+    ('peer', _jo, _jo, true),
+    ('own', _alex, _jo, false),
+    ('bridge bot', '@telegrambot:example.org', _jo, false),
+    ('group', _jo, null, false),
+  ]) {
+    testWidgets('chat list handles $label reaction without receipts', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      await AppSettings.init();
+      final drafts = ChatDrafts(await SharedPreferences.getInstance());
+      final database = _Database();
+      final client = _Client(database)..homeserver = Uri.https('example.org');
+      final room = _DirectRoom(client, peer: peer);
+      room.lastEvent = Event(
+        room: room,
+        eventId: 'preview',
+        senderId: _alex,
+        originServerTs: DateTime.utc(2026),
+        type: EventTypes.Message,
+        content: {'msgtype': MessageTypes.Text, 'body': 'Hello'},
+      );
+      database.events = [
+        Event(
+          room: room,
+          eventId: 'reaction',
+          senderId: sender,
+          originServerTs: DateTime.utc(2026, 2),
+          type: EventTypes.Reaction,
+          content: {},
+        ),
+        room.lastEvent!,
+      ];
+      addTearDown(drafts.dispose);
+      addTearDown(client.onRoomState.close);
+      addTearDown(client.onSync.close);
+      await tester.pumpWidget(
+        Provider<MatrixState>.value(
+          value: _Matrix(client, drafts),
+          child: MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            home: Scaffold(body: ChatListItem(room, onTap: () {})),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byIcon(read ? Icons.done_all : Icons.done), findsOneWidget);
+      if (!read) return;
+      database.events.removeAt(0);
+      client.onSync.add(
+        SyncUpdate.fromJson({
+          'rooms': {
+            'join': {
+              room.id: {
+                'timeline': {
+                  'events': [
+                    {
+                      'type': EventTypes.Redaction,
+                      'content': <String, Object?>{},
+                      'event_id': 'redaction',
+                      'sender': _jo,
+                      'origin_server_ts': 123,
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        }),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.done), findsOneWidget);
+    });
+  }
+
+  testWidgets('chat list orders receipts around the preview', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init();
+    final drafts = ChatDrafts(await SharedPreferences.getInstance());
+    final database = _Database();
+    final client = _Client(database)..homeserver = Uri.https('example.org');
+    final room = _DirectRoom(client);
+    room.lastEvent = Event(
+      room: room,
+      eventId: 'preview',
+      senderId: _alex,
+      originServerTs: DateTime.utc(2026),
+      type: EventTypes.Message,
+      content: {'msgtype': MessageTypes.Text, 'body': 'Hello'},
+    );
+    room.receiptState.global.otherUsers[_jo] = LatestReceiptStateData(
+      'older',
+      9999999999999,
+    );
+    addTearDown(drafts.dispose);
+    addTearDown(client.onRoomState.close);
+    addTearDown(client.onSync.close);
+    await tester.pumpWidget(
+      Provider<MatrixState>.value(
+        value: _Matrix(client, drafts),
+        child: MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          home: Scaffold(body: ChatListItem(room, onTap: () {})),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.done), findsOneWidget);
+    room.receiptState.global.otherUsers[_jo] = LatestReceiptStateData(
+      'reaction',
+      1,
+    );
+    client.onSync.add(
+      SyncUpdate.fromJson({
+        'rooms': {
+          'join': {
+            room.id: {
+              'ephemeral': {
+                'events': [
+                  {
+                    'type': 'm.receipt',
+                    'content': {
+                      'reaction': {
+                        'm.read': {
+                          _jo: {'ts': 1},
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      }),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.done_all), findsOneWidget);
+  });
+
   testWidgets('refreshes a DM avatar when partner state arrives outside sync', (
     tester,
   ) async {
@@ -307,7 +446,9 @@ Future<(_Room, _Client, GoRouter, GlobalKey)> _pumpSharedMedia(
   final thumbnails = (await tester.runAsync(_loadFixtures))!;
   final database = _Database();
   final client = _Client(database);
-  final room = scenario == null ? _Room(client) : _DetailsRoom(client, scenario);
+  final room = scenario == null
+      ? _Room(client)
+      : _DetailsRoom(client, scenario);
   client.rooms.add(room);
   database.events = _events(room, thumbnails);
   addTearDown(client.onRoomState.close);
@@ -375,6 +516,14 @@ class _Database extends Fake implements DatabaseApi {
   Uint8List? avatar;
 
   @override
+  Future<List<String>> getEventIdList(
+    Room room, {
+    int start = 0,
+    bool includeSending = false,
+    int? limit,
+  }) async => ['reaction', 'preview', 'older'];
+
+  @override
   Future<Uint8List?> getFile(Uri mxcUri) async => avatar;
 
   @override
@@ -417,12 +566,14 @@ class _Matrix extends Fake implements MatrixState {
 }
 
 class _DirectRoom extends Room {
-  _DirectRoom(Client client) : super(id: _roomId, client: client) {
+  final String? peer;
+  _DirectRoom(Client client, {this.peer = _jo})
+    : super(id: _roomId, client: client) {
     setState(_state(EventTypes.RoomName, {'name': 'Jo'}));
   }
 
   @override
-  String get directChatMatrixID => _jo;
+  String? get directChatMatrixID => peer;
 
   @override
   Future<User?> requestUser(
@@ -460,7 +611,8 @@ class _DetailsRoom extends _Room {
   }
 
   @override
-  String? get directChatMatrixID => scenario == _DetailsScenario.dm ? _jo : null;
+  String? get directChatMatrixID =>
+      scenario == _DetailsScenario.dm ? _jo : null;
 }
 
 class _Room extends Room {

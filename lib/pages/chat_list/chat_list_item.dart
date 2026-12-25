@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -11,7 +13,6 @@ import 'package:extera_next/pages/chat_list/chat_draft_badge.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
-import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/membership_extension.dart';
 import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
@@ -91,7 +92,18 @@ class _ChatListItemState extends State<ChatListItem> {
     final client = widget.room.client;
     _roomUpdateSubscription = client.onSync.stream
         .where((update) => update.rooms?.join?[widget.room.id] != null)
-        .listen((_) => _invalidateChild());
+        .listen((update) {
+          if (update
+                  .rooms
+                  ?.join?[widget.room.id]
+                  ?.timeline
+                  ?.events
+                  ?.isNotEmpty ??
+              false) {
+            _laterReceipt = null;
+          }
+          _invalidateChild();
+        });
     // The SDK resolves missing DM members outside the sync stream.
     _avatarUpdateSubscription = client.onRoomState.stream
         .where(_isDirectAvatarUpdate)
@@ -120,6 +132,41 @@ class _ChatListItemState extends State<ChatListItem> {
     _roomUpdateSubscription?.cancel();
     _avatarUpdateSubscription?.cancel();
     super.dispose();
+  }
+
+  (Room, String)? _receiptPreview;
+  Set<String>? _receiptIds;
+  Future<bool>? _laterReceipt;
+
+  Widget _receiptIcon(Event event, Color color) {
+    if (event.status == EventStatus.error) {
+      return Icon(Icons.close, size: 16, color: color);
+    }
+    final ids = widget.room.readReceiptEventIds;
+    final exact = ids.contains(event.eventId);
+    if ((ids.isEmpty && widget.room.readActivityPeer == null) ||
+        event.status != EventStatus.synced) {
+      return Icon(exact ? Icons.done_all : Icons.done, size: 16, color: color);
+    }
+    final preview = (widget.room, event.eventId);
+    if (_laterReceipt == null ||
+        _receiptPreview != preview ||
+        !setEquals(_receiptIds, ids)) {
+      _receiptPreview = preview;
+      _receiptIds = ids;
+      _laterReceipt = exact
+          ? Future.value(true)
+          : widget.room.hasLaterReceipt(event.eventId, ids);
+    }
+    return FutureBuilder<bool>(
+      key: ValueKey(preview),
+      future: _laterReceipt,
+      builder: (context, snapshot) => Icon(
+        exact || snapshot.data == true ? Icons.done_all : Icons.done,
+        size: 16,
+        color: color,
+      ),
+    );
   }
 
   Widget _buildItem(BuildContext context) {
@@ -400,27 +447,9 @@ class _ChatListItemState extends State<ChatListItem> {
                             children: [
                               if (widget.room.membership == Membership.join &&
                                   ownMessage)
-                                Icon(
-                                  lastEvent!.status == EventStatus.error
-                                      ? Icons.close
-                                      : lastEvent.receipts
-                                            .where(
-                                              (receipt) =>
-                                                  (directChatMatrixId == null
-                                                      ? receipt.user.id !=
-                                                            client.userID!
-                                                      : receipt.user.id ==
-                                                            directChatMatrixId) &&
-                                                  !client
-                                                      .shouldHideSoftIgnoredUser(
-                                                        receipt.user.id,
-                                                      ),
-                                            )
-                                            .isNotEmpty
-                                      ? Icons.done_all
-                                      : Icons.done,
-                                  size: 16,
-                                  color: theme.colorScheme.outline,
+                                _receiptIcon(
+                                  lastEvent!,
+                                  theme.colorScheme.outline,
                                 ),
                               Flexible(
                                 child: Text(
