@@ -39,6 +39,7 @@ import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
 import 'package:extera_next/utils/clipboard_utils.dart';
 import 'package:extera_next/utils/error_reporter.dart';
 import 'package:extera_next/utils/file_selector.dart';
+import 'package:extera_next/utils/gallery_picker.dart';
 import 'package:extera_next/utils/loading_snackbar_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
@@ -1228,7 +1229,9 @@ class ChatController extends State<ChatPageWithRoom>
   void sendFileAction({FileType type = .any}) async {
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
-    final files = await selectFiles(context, type: type);
+    final files = type == FileType.media
+        ? await selectMedia(context)
+        : await selectFiles(context, type: type);
     if (files.isEmpty) {
       Logs().v("Returning in sendFileAction, bc files.isEmpty==true");
       return;

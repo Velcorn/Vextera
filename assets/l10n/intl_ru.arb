@@ -1,4 +1,9 @@
 {
+    "galleryApp": "Приложение галереи",
+    "galleryAppAuto": "Автоматически",
+    "galleryAppSystem": "Системный выбор фото Android",
+    "attachmentMenu": "Меню вложений",
+    "attachmentMenuDesc": "Выберите, какие действия доступны по кнопке + в чатах",
     "searchFilterRoom": "Поиск в {chat}",
     "searchFilterFrom": "От кого",
     "searchFilterHas": "Содержит",

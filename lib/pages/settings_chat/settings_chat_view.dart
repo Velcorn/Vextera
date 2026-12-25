@@ -13,6 +13,7 @@ import 'package:extera_next/widgets/list_divider.dart';
 import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/mxc_image.dart';
 import 'package:extera_next/widgets/settings_switch_list_tile.dart';
+import 'gallery_app_tile.dart';
 import 'settings_chat.dart';
 
 class SettingsChatView extends StatelessWidget {
@@ -177,6 +178,32 @@ class SettingsChatView extends StatelessWidget {
                         subtitle: L10n.of(context).showEmojiButtonDesc,
                         setting: AppSettings.showEmojiButton,
                       ),
+                      const ListDivider(),
+                      ListTile(
+                        title: Text(L10n.of(context).attachmentMenu),
+                        subtitle: Text(L10n.of(context).attachmentMenuDesc),
+                      ).withSettingsSearchAnchor('attachmentMenu'),
+                      SettingsSwitchListTile.adaptive(
+                        title: L10n.of(context).sendMedia,
+                        setting: AppSettings.attachMenuMedia,
+                      ),
+                      SettingsSwitchListTile.adaptive(
+                        title: L10n.of(context).sendFile,
+                        setting: AppSettings.attachMenuFile,
+                      ),
+                      if (PlatformInfos.isMobile)
+                        SettingsSwitchListTile.adaptive(
+                          title: L10n.of(context).shareLocation,
+                          setting: AppSettings.attachMenuLocation,
+                        ),
+                      SettingsSwitchListTile.adaptive(
+                        title: L10n.of(context).createPoll,
+                        setting: AppSettings.attachMenuPoll,
+                      ),
+                      if (PlatformInfos.isAndroid)
+                        const GalleryAppTile().withSettingsSearchAnchor(
+                          'galleryApp',
+                        ),
                       const ListDivider(),
                       SettingsSwitchListTile.adaptive(
                         title: L10n.of(

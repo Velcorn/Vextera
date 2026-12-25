@@ -5,6 +5,7 @@ import io.flutter.embedding.engine.FlutterEngine
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import io.flutter.plugin.common.MethodChannel
 
@@ -20,7 +21,17 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        // do nothing, because the engine was been configured in provideEngine
+        GalleryPicker.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        GalleryPicker.onActivityResult(this, requestCode, resultCode, data)
+    }
+
+    override fun onDestroy() {
+        GalleryPicker.detach(this)
+        super.onDestroy()
     }
 
     companion object {

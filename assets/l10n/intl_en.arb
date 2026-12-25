@@ -1,4 +1,9 @@
 {
+    "galleryApp": "Gallery app",
+    "galleryAppAuto": "Automatic",
+    "galleryAppSystem": "Android photo picker",
+    "attachmentMenu": "Attachment menu",
+    "attachmentMenuDesc": "Choose what the + button in chats offers",
     "searchFilterRoom": "Search in {chat}",
     "@searchFilterRoom": {"placeholders": {"chat": {"type": "String"}}},
     "searchFilterFrom": "From",

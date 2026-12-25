@@ -33,6 +33,11 @@ class ChatInputRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final showMedia = AppSettings.attachMenuMedia.value;
+    final showFile = AppSettings.attachMenuFile.value;
+    final showLocation =
+        PlatformInfos.isMobile && AppSettings.attachMenuLocation.value;
+    final showPoll = AppSettings.attachMenuPoll.value;
 
     final selectedTextButtonStyle = TextButton.styleFrom(
       foregroundColor: theme.colorScheme.onSurface,
@@ -134,91 +139,101 @@ class ChatInputRow extends StatelessWidget {
                   ]
                 : <Widget>[
                     const SizedBox(width: 4),
-                    AnimatedContainer(
-                      duration: FluffyThemes.animationDuration,
-                      curve: FluffyThemes.animationCurve,
-                      width: controller.sendController.text.isNotEmpty
-                          ? 0
-                          : height,
-                      height: height,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          AppConfig.borderRadius,
+                    if (showMedia || showFile || showLocation || showPoll)
+                      AnimatedContainer(
+                        duration: FluffyThemes.animationDuration,
+                        curve: FluffyThemes.animationCurve,
+                        width: controller.sendController.text.isNotEmpty
+                            ? 0
+                            : height,
+                        height: height,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(
+                            AppConfig.borderRadius,
+                          ),
+                        ),
+                        clipBehavior: Clip.hardEdge,
+                        child: PopupMenuButton<String>(
+                          useRootNavigator: false,
+                          icon: const Icon(Icons.add_circle_outline),
+                          iconColor: theme.colorScheme.onSurface,
+                          onSelected: controller.onAddPopupMenuButtonSelected,
+                          itemBuilder: (BuildContext context) =>
+                              <PopupMenuEntry<String>>[
+                                if (showMedia)
+                                  PopupMenuItem<String>(
+                                    value: 'media',
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                        foregroundColor:
+                                            theme.colorScheme.primaryContainer,
+                                        child: const Icon(Icons.photo_outlined),
+                                      ),
+                                      title: Text(L10n.of(context).sendMedia),
+                                      contentPadding: const EdgeInsets.all(0),
+                                    ),
+                                  ),
+                                if (showFile)
+                                  PopupMenuItem<String>(
+                                    value: 'file',
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                        foregroundColor:
+                                            theme.colorScheme.primaryContainer,
+                                        child: const Icon(
+                                          Icons.attachment_outlined,
+                                        ),
+                                      ),
+                                      title: Text(L10n.of(context).sendFile),
+                                      contentPadding: const EdgeInsets.all(0),
+                                    ),
+                                  ),
+                                if (showLocation)
+                                  PopupMenuItem<String>(
+                                    value: 'location',
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                        foregroundColor:
+                                            theme.colorScheme.primaryContainer,
+                                        child: const Icon(
+                                          Icons.gps_fixed_outlined,
+                                        ),
+                                      ),
+                                      title: Text(
+                                        L10n.of(context).shareLocation,
+                                      ),
+                                      contentPadding: const EdgeInsets.all(0),
+                                    ),
+                                  ),
+                                if (showPoll)
+                                  PopupMenuItem<String>(
+                                    value: 'poll',
+                                    child: ListTile(
+                                      leading: CircleAvatar(
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                        foregroundColor:
+                                            theme.colorScheme.primaryContainer,
+                                        child: const Icon(Icons.poll_outlined),
+                                      ),
+                                      title: Text(L10n.of(context).createPoll),
+                                      contentPadding: const EdgeInsets.all(0),
+                                    ),
+                                  ),
+                              ],
                         ),
                       ),
-                      clipBehavior: Clip.hardEdge,
-                      child: PopupMenuButton<String>(
-                        useRootNavigator: false,
-                        icon: const Icon(Icons.add_circle_outline),
-                        iconColor: theme.colorScheme.onSurface,
-                        onSelected: controller.onAddPopupMenuButtonSelected,
-                        itemBuilder: (BuildContext context) =>
-                            <PopupMenuEntry<String>>[
-                              if (PlatformInfos.isMobile)
-                                PopupMenuItem<String>(
-                                  value: 'location',
-                                  child: ListTile(
-                                    leading: CircleAvatar(
-                                      backgroundColor:
-                                          theme.colorScheme.onPrimaryContainer,
-                                      foregroundColor:
-                                          theme.colorScheme.primaryContainer,
-                                      child: const Icon(
-                                        Icons.gps_fixed_outlined,
-                                      ),
-                                    ),
-                                    title: Text(L10n.of(context).shareLocation),
-                                    contentPadding: const EdgeInsets.all(0),
-                                  ),
-                                ),
-                              PopupMenuItem<String>(
-                                value: 'media',
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        theme.colorScheme.onPrimaryContainer,
-                                    foregroundColor:
-                                        theme.colorScheme.primaryContainer,
-                                    child: const Icon(Icons.photo_outlined),
-                                  ),
-                                  title: Text(L10n.of(context).sendMedia),
-                                  contentPadding: const EdgeInsets.all(0),
-                                ),
-                              ),
-                              PopupMenuItem<String>(
-                                value: 'file',
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        theme.colorScheme.onPrimaryContainer,
-                                    foregroundColor:
-                                        theme.colorScheme.primaryContainer,
-                                    child: const Icon(
-                                      Icons.attachment_outlined,
-                                    ),
-                                  ),
-                                  title: Text(L10n.of(context).sendFile),
-                                  contentPadding: const EdgeInsets.all(0),
-                                ),
-                              ),
-                              PopupMenuItem<String>(
-                                value: 'poll',
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        theme.colorScheme.onPrimaryContainer,
-                                    foregroundColor:
-                                        theme.colorScheme.primaryContainer,
-                                    child: const Icon(Icons.poll_outlined),
-                                  ),
-                                  title: Text(L10n.of(context).createPoll),
-                                  contentPadding: const EdgeInsets.all(0),
-                                ),
-                              ),
-                            ],
-                      ),
-                    ),
                     if (PlatformInfos.isMobile &&
                         AppSettings.showCameraButton.value)
                       AnimatedContainer(
