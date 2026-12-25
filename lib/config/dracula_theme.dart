@@ -17,9 +17,47 @@ abstract class DraculaColors {
   static const Color yellow = Color(0xFFF1FA8C);
 }
 
-/// Dark color scheme based on the Dracula palette. With [pureBlack] the
-/// surfaces are black for AMOLED screens while the accents stay Dracula.
-ColorScheme draculaColorScheme({bool pureBlack = false}) {
+const _alucard = ColorScheme(
+  brightness: Brightness.light,
+  primary: Color(0xFF644AC9),
+  onPrimary: Color(0xFFFFFFFF),
+  primaryContainer: Color(0xFFE3D2FD),
+  onPrimaryContainer: Color(0xFF1F1F1F),
+  secondary: Color(0xFFA3144D),
+  onSecondary: Color(0xFFFFFFFF),
+  secondaryContainer: Color(0xFFE2E0EE),
+  onSecondaryContainer: Color(0xFF1F1F1F),
+  tertiary: Color(0xFF036A96),
+  onTertiary: Color(0xFFFFFFFF),
+  tertiaryContainer: Color(0xFFC9F5FE),
+  onTertiaryContainer: Color(0xFF1F1F1F),
+  error: Color(0xFFCB3A2A),
+  onError: Color(0xFFFFFFFF),
+  errorContainer: Color(0xFFF9DDD8),
+  onErrorContainer: Color(0xFF4A120B),
+  surface: Color(0xFFFFFBEB),
+  onSurface: Color(0xFF1F1F1F),
+  onSurfaceVariant: Color(0xFF56523D),
+  outline: Color(0xFF7F7A63),
+  outlineVariant: Color(0xFFCFCBB9),
+  inverseSurface: Color(0xFF282A36),
+  onInverseSurface: Color(0xFFF8F8F2),
+  inversePrimary: Color(0xFFBD93F9),
+  surfaceDim: Color(0xFFE8E4D3),
+  surfaceBright: Color(0xFFFFFBEB),
+  surfaceContainerLowest: Color(0xFFFFFFFF),
+  surfaceContainerLow: Color(0xFFFAF6E4),
+  surfaceContainer: Color(0xFFF5F1DF),
+  surfaceContainerHigh: Color(0xFFEFEBD9),
+  surfaceContainerHighest: Color(0xFFE9E5D3),
+  surfaceTint: Color(0xFF644AC9),
+);
+
+ColorScheme draculaColorScheme({
+  Brightness brightness = Brightness.dark,
+  bool pureBlack = false,
+}) {
+  if (brightness == Brightness.light) return _alucard;
   final base = ColorScheme.fromSeed(
     seedColor: DraculaColors.purple,
     brightness: Brightness.dark,

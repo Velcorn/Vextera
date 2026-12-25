@@ -63,7 +63,6 @@ List<SettingsSearchEntry> settingsSearchEntries(BuildContext context) {
       'dracula',
       l10n.draculaTheme,
       l10n.draculaThemeDesc,
-      visible: _showsDarkThemes,
     ),
     SettingsSearchEntry(
       'style',

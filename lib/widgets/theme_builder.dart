@@ -130,7 +130,9 @@ class ThemeController extends State<ThemeBuilder> {
         newPrimaryColor.hexValue,
       );
     }
+    await preferences.setBool(widget.draculaSettingsKey, false);
     setState(() {
+      _dracula = false;
       _primaryColor = newPrimaryColor;
     });
   }
@@ -198,7 +200,7 @@ class ThemeController extends State<ThemeBuilder> {
             song?.variant ?? variant,
             pureBlack,
             twemoji,
-            dracula,
+            song == null && dracula,
           ),
         ),
       ),

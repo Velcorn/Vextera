@@ -21,7 +21,7 @@
     "searchFilterVoice": "Голосовое сообщение",
     "songColors": "Цвета текущей песни",
     "@songColors": {},
-    "songColorsDesc": "Подбирать цвета приложения по обложке текущей песни",
+    "songColorsDesc": "Подбирать цвета приложения по обложке текущей песни. Если обложки нет, используется выбранный вами цвет.",
     "@songColorsDesc": {},
     "songColorsNoAccess": "Доступ к уведомлениям отключён, поэтому используются обычные цвета",
     "@songColorsNoAccess": {},
@@ -2225,7 +2225,7 @@
         "placeholders": {}
     },
     "draculaTheme": "Dracula",
-    "draculaThemeDesc": "Использовать цветовую схему Dracula в тёмном режиме. Вместе с чёрным фоном получится вариант для AMOLED.",
+    "draculaThemeDesc": "Использовать цвета Dracula. Вместе с чёрным фоном получится вариант для AMOLED.",
     "pureBlackToggle": "Чёрный фон (AMOLED)",
     "@pureBlackToggle": {
         "type": "String",

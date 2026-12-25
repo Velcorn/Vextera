@@ -137,7 +137,7 @@ void main() {
     expect(entries['unifiedChatList']!.matches(context, []), isTrue);
     expect(entries['dracula']!.matches(context, []), isTrue);
     (ThemeController.of(context) as _Theme).themeMode = ThemeMode.light;
-    expect(entries['dracula']!.matches(context, []), isFalse);
+    expect(entries['dracula']!.matches(context, []), isTrue);
     await AppSettings.messageStyle.setItem('modern');
     expect(entries['bubbleSide']!.matches(context, []), isFalse);
     await AppSettings.bottomNavigationActions.setItem(true);

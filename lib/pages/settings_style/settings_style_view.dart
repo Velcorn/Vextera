@@ -24,6 +24,7 @@ import 'package:extera_next/widgets/segmented_button/segmented_button.dart';
 import 'package:extera_next/widgets/theme_builder.dart';
 import '../../config/app_config.dart';
 import '../../widgets/settings_switch_list_tile.dart';
+import 'dracula_circle.dart';
 import 'settings_style.dart';
 
 class SettingsStyleView extends StatelessWidget {
@@ -34,6 +35,7 @@ class SettingsStyleView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final dracula = ThemeController.of(context).dracula;
     final borderRadius = BorderRadius.circular(AppConfig.borderRadius);
 
     const colorPickerSize = 32.0;
@@ -120,14 +122,6 @@ class SettingsStyleView extends StatelessWidget {
                             ThemeController.of(context).setPureBlack(b),
                         setting: AppSettings.pureBlack,
                       ),
-                      const ListDivider(),
-                      SettingsSwitchListTile.adaptive(
-                        title: L10n.of(context).draculaTheme,
-                        subtitle: L10n.of(context).draculaThemeDesc,
-                        onChanged: (b) =>
-                            ThemeController.of(context).setDracula(b),
-                        setting: AppSettings.dracula,
-                      ),
                     ],
                     const ListDivider(),
                     DynamicColorBuilder(
@@ -144,6 +138,8 @@ class SettingsStyleView extends StatelessWidget {
                         if (systemColor == null) {
                           colors.remove(null);
                         }
+                        final draculaIndex =
+                            colors.indexOf(AppConfig.chatColor) + 1;
                         return GridView.builder(
                           shrinkWrap: true,
                           gridDelegate:
@@ -151,9 +147,12 @@ class SettingsStyleView extends StatelessWidget {
                                 maxCrossAxisExtent: 64,
                               ),
                           physics: const NeverScrollableScrollPhysics(),
-                          itemCount: colors.length,
+                          itemCount: colors.length + 1,
                           itemBuilder: (context, i) {
-                            final color = colors[i];
+                            if (i == draculaIndex) {
+                              return DraculaCircle(selected: dracula);
+                            }
+                            final color = colors[i < draculaIndex ? i : i - 1];
                             return Padding(
                               padding: const EdgeInsets.all(12.0),
                               child: Tooltip(
@@ -174,7 +173,9 @@ class SettingsStyleView extends StatelessWidget {
                                     child: SizedBox(
                                       width: colorPickerSize,
                                       height: colorPickerSize,
-                                      child: controller.currentColor == color
+                                      child:
+                                          !dracula &&
+                                              controller.currentColor == color
                                           ? Center(
                                               child: Icon(
                                                 Icons.check,
@@ -193,17 +194,18 @@ class SettingsStyleView extends StatelessWidget {
                           },
                         );
                       },
-                    ),
+                    ).withSettingsSearchAnchor('dracula'),
                     const ListDivider(),
                     ListTile(
+                      enabled: !dracula,
                       subtitle: Text(
                         paletteNames[ThemeController.of(context).variant]!,
                       ),
                       title: Text(L10n.of(context).colorPalette),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: controller.setSchemeVariant,
+                      onTap: dracula ? null : controller.setSchemeVariant,
                     ).withSettingsSearchAnchor('colorPalette'),
-                    if (PlatformInfos.isAndroid) ...[
+                    if (controller.showSongColors) ...[
                       const ListDivider(),
                       SwitchListTile.adaptive(
                         title: Text(L10n.of(context).songColors),

@@ -86,6 +86,7 @@ class SettingsStyle extends StatefulWidget {
 
 class SettingsStyleController extends State<SettingsStyle>
     with WidgetsBindingObserver {
+  bool get showSongColors => SongColors.isSupported;
   bool songColorsEnabled = AppSettings.songColors.value;
   bool songAccessMissing = false;
 

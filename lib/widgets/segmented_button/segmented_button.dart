@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:extera_next/config/dracula_theme.dart';
 import 'package:extera_next/config/themes.dart';
 
 class ExpressiveButtonSegment<T> {
@@ -186,12 +187,19 @@ class _ExpressiveSegment<T> extends StatelessWidget {
       borderRadius = const BorderRadius.all(innerRadius);
     }
 
-    final background = selected
-        ? colorScheme.secondaryContainer
-        : colorScheme.surfaceContainerHighest;
-    final foreground = selected
-        ? colorScheme.onSecondaryContainer
-        : colorScheme.onSurface;
+    final Color background;
+    final Color foreground;
+    if (!selected) {
+      background = colorScheme.surfaceContainerHighest;
+      foreground = colorScheme.onSurface;
+    } else if (colorScheme.secondaryContainer == DraculaColors.currentLine) {
+      // Dark Dracula uses the same fill for secondary and unselected segments.
+      background = colorScheme.primaryContainer;
+      foreground = colorScheme.onPrimaryContainer;
+    } else {
+      background = colorScheme.secondaryContainer;
+      foreground = colorScheme.onSecondaryContainer;
+    }
 
     final Widget? leading;
     if (showSelectedIcon && selected) {

@@ -62,8 +62,11 @@ abstract class FluffyThemes {
           }
         : {};
 
-    final colorScheme = brightness == Brightness.dark && dracula == true
-        ? draculaColorScheme(pureBlack: pureBlack == true)
+    final colorScheme = dracula == true
+        ? draculaColorScheme(
+            brightness: brightness,
+            pureBlack: pureBlack == true,
+          )
         : ColorScheme.fromSeed(
             brightness: brightness,
             seedColor: seed ?? Color(AppSettings.colorSchemeSeed.value),

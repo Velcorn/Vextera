@@ -8,8 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:extera_next/config/app_settings.dart';
-import 'package:extera_next/config/dracula_theme.dart';
-import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/utils/song_colors.dart';
 import 'package:extera_next/widgets/theme_builder.dart';
 
@@ -168,7 +166,7 @@ void main() {
   });
 
   testWidgets(
-    'song overrides only the displayed palette and dark Dracula wins',
+    'song temporarily overrides Dracula and leaves the saved palette intact',
     (tester) async {
       const saved = Color(0xff345678);
       SharedPreferences.setMockInitialValues({
@@ -178,10 +176,12 @@ void main() {
       await AppSettings.init(loadWebConfigFile: false);
       final key = GlobalKey<ThemeController>();
       SongSeed? shown;
+      late bool showDracula;
       await tester.pumpWidget(
         ThemeBuilder(
           key: key,
           builder: (context, mode, color, variant, black, emoji, dracula) {
+            showDracula = dracula;
             if (color != null) shown = (color: color, variant: variant);
             return const SizedBox();
           },
@@ -191,28 +191,26 @@ void main() {
       final controller = key.currentState!;
       final original = (color: saved, variant: DynamicSchemeVariant.vibrant);
       expect(shown, original);
+      await controller.setDracula(true);
+      await tester.pump();
+      expect(showDracula, isTrue);
       final song = await songSeedFromPixels(red);
       controller.songColors.seed.value = song;
       await tester.pump();
       expect(shown, song);
       expect(controller.primaryColor, saved);
       expect(controller.variant, original.variant);
-      final theme = FluffyThemes.buildTheme(
-        controller.context,
-        Brightness.dark,
-        shown!.color,
-        shown!.variant,
-        true,
-        false,
-        true,
-      );
-      expect(
-        theme.colorScheme.primary,
-        draculaColorScheme(pureBlack: true).primary,
-      );
+      expect(showDracula, isFalse);
       controller.songColors.seed.value = null;
       await tester.pump();
       expect(shown, original);
+      expect(showDracula, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(AppSettings.songColors.key, true);
+      await controller.setPrimaryColor(Colors.blue);
+      expect(controller.dracula, isFalse);
+      expect(prefs.getBool(AppSettings.dracula.key), isFalse);
+      expect(prefs.getBool(AppSettings.songColors.key), isTrue);
     },
   );
 }
