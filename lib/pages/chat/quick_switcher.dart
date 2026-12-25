@@ -19,6 +19,9 @@ import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/overflow_marquee.dart';
 
+const _roomsPerRow = 4;
+const _maxRooms = 8;
+
 bool _isRecentRoom(Room room) =>
     room.membership == Membership.join &&
     !room.isSpace &&
@@ -60,13 +63,15 @@ Future<void> showQuickSwitcher(
     context: context,
     useRootNavigator: true,
     useSafeArea: true,
-    showDragHandle: true,
+    showDragHandle: false,
+    isScrollControlled: true,
     requestFocus: false,
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (context) => _QuickSwitcherSheet(rooms: rooms.take(5)),
+    builder: (context) =>
+        _QuickSwitcherSheet(rooms: rooms.take(_maxRooms).toList()),
   );
   if (!context.mounted || selected == null || !selected.client.isLogged()) {
     return;
@@ -143,45 +148,137 @@ class _QuickSwitcherSwipeState extends State<QuickSwitcherSwipe> {
   );
 }
 
-class _QuickSwitcherSheet extends StatelessWidget {
+class _QuickSwitcherSheet extends StatefulWidget {
   const _QuickSwitcherSheet({required this.rooms});
 
-  final Iterable<Room> rooms;
+  final List<Room> rooms;
+
+  @override
+  State<_QuickSwitcherSheet> createState() => _QuickSwitcherSheetState();
+}
+
+class _QuickSwitcherSheetState extends State<_QuickSwitcherSheet> {
+  bool _expanded = false;
+  int? _pointer;
+  Offset? _start;
+
+  bool get _canExpand => widget.rooms.length > _roomsPerRow;
+
+  void _toggle() => setState(() => _expanded = !_expanded);
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (_pointer != null || _expanded || !_canExpand) return;
+    _pointer = event.pointer;
+    _start = event.position;
+  }
+
+  void _onPointerEnd(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    _pointer = null;
+    _start = null;
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    final start = _start;
+    if (event.pointer != _pointer || start == null || _expanded) return;
+    final offset = event.position - start;
+    final upward = -offset.dy;
+    if (upward < 24 || upward <= 1.5 * offset.dx.abs()) return;
+
+    _start = null;
+    HapticFeedback.selectionClick();
+    _toggle();
+  }
+
+  Widget _buildRow(
+    MatrixLocals locals,
+    Iterable<Room> rooms, {
+    bool pad = false,
+  }) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final room in rooms)
+        Expanded(
+          child: _QuickSwitcherItem(
+            room: room,
+            name: room.vexteraDisplayname(locals),
+          ),
+        ),
+      if (pad)
+        for (var i = rooms.length; i < _roomsPerRow; i++)
+          const Expanded(child: SizedBox.shrink()),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = L10n.of(context);
     final locals = MatrixLocals(l10n);
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
-            child: Text(
-              l10n.quickSwitcherRecent,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final room in rooms)
-                Expanded(
-                  child: _QuickSwitcherItem(
-                    room: room,
-                    name: room.vexteraDisplayname(locals),
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPointerDown,
+      onPointerMove: _onPointerMove,
+      onPointerUp: _onPointerEnd,
+      onPointerCancel: _onPointerEnd,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              label: _canExpand ? l10n.quickSwitcherRecent : null,
+              expanded: _canExpand ? _expanded : null,
+              button: _canExpand,
+              child: InkWell(
+                key: const ValueKey('quick-switcher-handle'),
+                onTap: _canExpand ? _toggle : null,
+                child: SizedBox(
+                  height: 48,
+                  child: Center(
+                    child: Container(
+                      width: 32,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                   ),
                 ),
-            ],
-          ),
-        ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+              child: Text(
+                l10n.quickSwitcherRecent,
+                style: theme.textTheme.labelMedium?.copyWith(color: color),
+              ),
+            ),
+            AnimatedSize(
+              duration: FluffyThemes.animationDuration,
+              curve: FluffyThemes.animationCurve,
+              alignment: Alignment.topCenter,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildRow(locals, widget.rooms.take(_roomsPerRow)),
+                  if (_expanded) ...[
+                    const SizedBox(height: 8),
+                    _buildRow(
+                      locals,
+                      widget.rooms.skip(_roomsPerRow),
+                      pad: true,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -131,6 +131,7 @@ Future<_Matrix> _pumpChat(
   WidgetTester tester, {
   TargetPlatform platform = TargetPlatform.android,
   double width = 400,
+  int extraRooms = 5,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 800);
@@ -145,7 +146,16 @@ Future<_Matrix> _pumpChat(
   final current = _Room(client, 'Maya Chen', 12);
   _Room(client, 'Bob', 8);
   _Room(client, 'Design Studio', 10, isDirectChat: false, notificationCount: 3);
-  _Room(client, 'Dr. Maximilian Mustermann', 7);
+  const extraNames = [
+    'Dr. Maximilian Mustermann',
+    'Luis',
+    'Eva',
+    'Sam',
+    'Nora',
+  ];
+  for (var i = 0; i < extraRooms; i++) {
+    _Room(client, extraNames[i], 7 - i);
+  }
   _Room(client, 'Space', 15, isSpace: true);
   _Room(client, 'Invite', 16, membership: Membership.invite);
   _Room(client, 'Archived', 17, membership: Membership.leave);
@@ -267,7 +277,7 @@ void main() {
     }
   });
 
-  testWidgets('input swipe opens five other chats and navigates to a room', (
+  testWidgets('input swipe opens four other chats and navigates to a room', (
     tester,
   ) async {
     final matrix = await _pumpChat(tester);
@@ -279,7 +289,6 @@ void main() {
       'Design Studio',
       'Family Group Chat Weekend',
       'Bob',
-      'Dr. Maximilian Mustermann',
     ]);
     expect(find.text('Family Group Chat Weekend'), findsOneWidget);
     expect(find.text('Maya Chen'), findsOneWidget);
@@ -309,6 +318,98 @@ void main() {
     expect(find.text('Recent'), findsNothing);
     expect(find.text('Sofia Klein'), findsOneWidget);
     expect(matrix.client, same(matrix.chatListClients.last));
+    await _flushMarquee(tester);
+  });
+
+  final handle = find.byKey(const ValueKey('quick-switcher-handle'));
+
+  testWidgets(
+    'dragging the handle up shows eight recent chats in aligned rows',
+    (tester) async {
+      await _pumpChat(tester);
+      await _openSwitcher(tester);
+      await tester.drag(handle, const Offset(0, -60));
+      await tester.pumpAndSettle();
+
+      final avatars = find.byType(Avatar);
+      expect(tester.widgetList<Avatar>(avatars).map((avatar) => avatar.name), [
+        'Sofia Klein',
+        'Design Studio',
+        'Family Group Chat Weekend',
+        'Bob',
+        'Dr. Maximilian Mustermann',
+        'Luis',
+        'Eva',
+        'Sam',
+      ]);
+      final first = tester.getCenter(avatars.first);
+      final second = tester.getCenter(avatars.at(4));
+      expect(second.dy, greaterThan(first.dy));
+      for (var i = 0; i < 4; i++) {
+        final top = tester.getCenter(avatars.at(i));
+        final bottom = tester.getCenter(avatars.at(i + 4));
+        expect(top.dy, first.dy);
+        expect(bottom, Offset(top.dx, second.dy));
+        if (i > 0) {
+          expect(top.dx, greaterThan(tester.getCenter(avatars.at(i - 1)).dx));
+        }
+      }
+      await _flushMarquee(tester);
+    },
+  );
+
+  testWidgets('dragging up on an avatar expands a partial second row', (
+    tester,
+  ) async {
+    await _pumpChat(tester, extraRooms: 2);
+    await _openSwitcher(tester);
+    final avatars = find.byType(Avatar);
+    await tester.drag(avatars.first, const Offset(0, -60));
+    await tester.pumpAndSettle();
+    expect(avatars, findsNWidgets(6));
+    expect(
+      tester.getCenter(avatars.at(4)).dx,
+      tester.getCenter(avatars.first).dx,
+    );
+    await _flushMarquee(tester);
+  });
+
+  testWidgets('tapping the handle toggles expansion', (tester) async {
+    await _pumpChat(tester);
+    await _openSwitcher(tester);
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(find.byType(Avatar), findsNWidgets(8));
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(find.byType(Avatar), findsNWidgets(4));
+    await _flushMarquee(tester);
+  });
+
+  testWidgets('flinging down closes the expanded sheet', (tester) async {
+    await _pumpChat(tester);
+    await _openSwitcher(tester);
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(find.byType(Avatar), findsNWidgets(8));
+    await tester.fling(handle, const Offset(0, 180), 900);
+    await tester.pumpAndSettle();
+    expect(find.text('Recent'), findsNothing);
+    await _flushMarquee(tester);
+  });
+
+  testWidgets('four rooms stay in one row on drag or tap', (tester) async {
+    await _pumpChat(tester, extraRooms: 0);
+    await _openSwitcher(tester);
+    final sheet = find.byType(BottomSheet);
+    final size = tester.getSize(sheet);
+    await tester.drag(handle, const Offset(0, -60));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet), size);
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet), size);
+    expect(find.byType(Avatar), findsNWidgets(4));
     await _flushMarquee(tester);
   });
 
@@ -362,7 +463,12 @@ void main() {
       Theme.of(tester.element(find.text('Recent'))).brightness,
       Brightness.dark,
     );
-    if (_capture) await _saveScreenshot(tester, 'vextera-input-switcher.png');
+    if (_capture) {
+      await _saveScreenshot(tester, 'vextera-input-switcher.png');
+      await tester.tap(handle);
+      await tester.pumpAndSettle();
+      await _saveScreenshot(tester, 'vextera-input-switcher-expanded.png');
+    }
     await _flushMarquee(tester);
   });
 }
