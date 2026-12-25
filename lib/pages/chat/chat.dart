@@ -1244,6 +1244,7 @@ class ChatController extends State<ChatPageWithRoom>
       context: context,
       useRootNavigator: false,
       builder: (c) => SendFileDialog(
+        addMoreMedia: type == FileType.media,
         files: files,
         room: room,
         thread: thread,

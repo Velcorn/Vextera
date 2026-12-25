@@ -7,11 +7,13 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/markdown.dart';
 import 'package:mime/mime.dart';
 
-import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat/send_file_tiles.dart';
 import 'package:extera_next/utils/clean_exif.dart';
+import 'package:extera_next/utils/file_selector.dart';
 import 'package:extera_next/utils/foreground_task_manager.dart';
+import 'package:extera_next/utils/gallery_picker.dart';
 import 'package:extera_next/utils/loading_snackbar_extension.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_file_extension.dart';
@@ -29,6 +31,7 @@ class SendFileDialog extends StatefulWidget {
   final Room room;
   final Thread? thread;
   final List<XFile> files;
+  final bool addMoreMedia;
   final BuildContext outerContext;
   final Event? replyEvent;
   final void Function()? onClearReply;
@@ -38,6 +41,7 @@ class SendFileDialog extends StatefulWidget {
     required this.thread,
     required this.files,
     required this.outerContext,
+    this.addMoreMedia = false,
     this.onClearReply,
     this.replyEvent,
     super.key,
@@ -48,6 +52,34 @@ class SendFileDialog extends StatefulWidget {
 }
 
 class SendFileDialogState extends State<SendFileDialog> {
+  late final _files = List<XFile>.of(widget.files);
+  late Future<String> _combinedSize = _calcCombinedFileSize();
+  bool get _showMessage =>
+      _files.length == 1 || AppSettings.useExperimentalGalleries.value;
+
+  Future<List<XFile>> pickFiles() =>
+      widget.addMoreMedia ? selectMedia(context) : selectFiles(context);
+
+  Future<void> _addMore() async {
+    final added = await pickFiles();
+    if (!mounted || isSending || added.isEmpty) return;
+    setState(() {
+      _files.addAll(added);
+      _combinedSize = _calcCombinedFileSize();
+    });
+  }
+
+  void _remove(int index) {
+    if (_files.length == 1) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _files.removeAt(index);
+      _combinedSize = _calcCombinedFileSize();
+    });
+  }
+
   bool compress = true;
   bool isSending = false;
   String? contentWarning;
@@ -63,6 +95,11 @@ class SendFileDialogState extends State<SendFileDialog> {
       compress && mimeType != null && mimeType.startsWith('image');
 
   Future<void> _send() async {
+    if (isSending) return;
+    if (!_showMessage) {
+      _labelTextController.clear();
+      contentWarning = null;
+    }
     final scaffoldMessenger = ScaffoldMessenger.of(widget.outerContext);
     final l10n = L10n.of(context);
     final convertLinebreaks = Matrix.of(
@@ -83,7 +120,7 @@ class SendFileDialogState extends State<SendFileDialog> {
       await ForegroundTaskManager.startFileUpload(context);
 
       final useGalleries =
-          AppSettings.useExperimentalGalleries.value && widget.files.length > 1;
+          AppSettings.useExperimentalGalleries.value && _files.length > 1;
 
       if (useGalleries) {
         await _sendGallery(
@@ -93,7 +130,7 @@ class SendFileDialogState extends State<SendFileDialog> {
           convertLinebreaks,
         );
       } else {
-        for (final xfile in widget.files) {
+        for (final xfile in _files) {
           final MatrixFile file;
           MatrixImageFile? thumbnail;
           final length = await xfile.length();
@@ -159,11 +196,11 @@ class SendFileDialogState extends State<SendFileDialog> {
             }
           }
 
-          if (widget.files.length > 1) {
+          if (_files.length > 1) {
             scaffoldMessenger.showLoadingSnackBar(
               l10n.sendingAttachmentCountOfCount(
-                widget.files.indexOf(xfile) + 1,
-                widget.files.length,
+                _files.indexOf(xfile) + 1,
+                _files.length,
               ),
             );
           } else {
@@ -283,9 +320,7 @@ class SendFileDialogState extends State<SendFileDialog> {
   }
 
   Future<String> _calcCombinedFileSize() async {
-    final lengths = await Future.wait(
-      widget.files.map((file) => file.length()),
-    );
+    final lengths = await Future.wait(_files.map((file) => file.length()));
     return lengths.fold<double>(0, (p, length) => p + length).sizeString;
   }
 
@@ -362,8 +397,8 @@ class SendFileDialogState extends State<SendFileDialog> {
 
     scaffoldMessenger.showLoadingSnackBar(
       l10n.sendingAttachmentCountOfCount(
-        widget.files.indexOf(xfile) + 1,
-        widget.files.length,
+        _files.indexOf(xfile) + 1,
+        _files.length,
       ),
     );
 
@@ -480,7 +515,7 @@ class SendFileDialogState extends State<SendFileDialog> {
     bool convertLinebreaks,
   ) async {
     final items = <Map<String, dynamic>>[];
-    for (final xfile in widget.files) {
+    for (final xfile in _files) {
       items.add(
         await _prepareGalleryItem(
           scaffoldMessenger: scaffoldMessenger,
@@ -581,11 +616,12 @@ class SendFileDialogState extends State<SendFileDialog> {
   }
 
   void editImage(int index) async {
-    final file = widget.files[index];
-    final edited = await showImageEditor(
-      context: context,
-      byteArray: await file.readAsBytes(),
-    );
+    final file = _files[index];
+    final bytes = await file.readAsBytes();
+    if (!mounted || isSending || !_files.contains(file)) return;
+    final edited = await showImageEditor(context: context, byteArray: bytes);
+    final target = _files.indexWhere((item) => identical(item, file));
+    if (!mounted || isSending || target < 0) return;
     if (edited == null) {
       ScaffoldMessenger.of(
         context,
@@ -593,12 +629,13 @@ class SendFileDialogState extends State<SendFileDialog> {
       return;
     }
     setState(() {
-      widget.files[index] = XFile.fromData(
+      _files[target] = XFile.fromData(
         edited,
         mimeType: file.mimeType,
         name: file.name,
         path: file.path,
       );
+      _combinedSize = _calcCombinedFileSize();
     });
   }
 
@@ -612,27 +649,17 @@ class SendFileDialogState extends State<SendFileDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    var sendStr = L10n.of(context).sendFile;
-    final uniqueFileType = widget.files
-        .map((file) => file.mimeType ?? lookupMimeType(file.name))
-        .map((mimeType) => mimeType?.split('/').first)
-        .toSet()
-        .singleOrNull;
-
-    final fileName = widget.files.length == 1
-        ? widget.files.single.name
-        : L10n.of(context).countFiles(widget.files.length);
-    final fileTypes = widget.files
-        .map((file) => file.name.split('.').last)
-        .toSet()
-        .join(', ')
-        .toUpperCase();
-
+    final l10n = L10n.of(context);
+    final categories = _files.map(fileCategory).toSet();
+    final uniqueFileType = categories.singleOrNull;
+    var sendStr = _files.length > 1
+        ? l10n.sendFilesCount(_files.length)
+        : l10n.sendFile;
     if (uniqueFileType == 'image') {
-      if (widget.files.length == 1) {
+      if (_files.length == 1) {
         sendStr = L10n.of(context).sendImage;
       } else {
-        sendStr = L10n.of(context).sendImages(widget.files.length);
+        sendStr = L10n.of(context).sendImages(_files.length);
       }
     } else if (uniqueFileType == 'audio') {
       sendStr = L10n.of(context).sendAudio;
@@ -641,156 +668,38 @@ class SendFileDialogState extends State<SendFileDialog> {
     }
 
     final compressionSupported =
-        uniqueFileType != 'video' || PlatformInfos.isMobile;
+        categories.contains('image') ||
+        (PlatformInfos.isMobile && categories.contains('video'));
 
     return FutureBuilder<String>(
-      future: _calcCombinedFileSize(),
+      future: _combinedSize,
       builder: (context, snapshot) {
         final sizeString =
             snapshot.data ?? L10n.of(context).calculatingFileSize;
 
         return AlertDialog.adaptive(
-          title: Text(sendStr),
+          constraints: const BoxConstraints(maxWidth: 640),
+          title: Row(
+            children: [
+              Expanded(child: Text(sendStr)),
+              const SizedBox(width: 8),
+              Text(sizeString, style: theme.textTheme.bodySmall),
+            ],
+          ),
           content: SizedBox(
-            width: 256,
+            width: 592,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  SendFileTiles(
+                    files: _files,
+                    onAdd: isSending ? null : _addMore,
+                    onRemove: isSending ? null : _remove,
+                    onEdit: isSending ? null : editImage,
+                  ),
                   const SizedBox(height: 12),
-                  if (uniqueFileType == 'image')
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0),
-                      child: SizedBox(
-                        height: 256,
-                        child: Center(
-                          child: ListView.builder(
-                            shrinkWrap: true,
-                            itemCount: widget.files.length,
-                            scrollDirection: Axis.horizontal,
-                            itemBuilder: (context, i) => Padding(
-                              padding: const EdgeInsets.only(right: 8.0),
-                              child: Material(
-                                borderRadius: BorderRadius.circular(
-                                  AppConfig.borderRadius / 2,
-                                ),
-                                color: Colors.black,
-                                clipBehavior: Clip.hardEdge,
-                                child: FutureBuilder(
-                                  future: widget.files[i].readAsBytes(),
-                                  builder: (context, snapshot) {
-                                    final bytes = snapshot.data;
-                                    if (bytes == null) {
-                                      return const Center(
-                                        child:
-                                            CircularProgressIndicator.adaptive(),
-                                      );
-                                    }
-                                    if (snapshot.error != null) {
-                                      Logs().w(
-                                        'Unable to preview image',
-                                        snapshot.error,
-                                        snapshot.stackTrace,
-                                      );
-                                      return const Center(
-                                        child: SizedBox(
-                                          width: 256,
-                                          height: 256,
-                                          child: Icon(
-                                            Icons.broken_image_outlined,
-                                            size: 64,
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                    return Stack(
-                                      children: [
-                                        Image.memory(
-                                          bytes,
-                                          height: 256,
-                                          width: widget.files.length == 1
-                                              ? 256 - 36
-                                              : null,
-                                          fit: BoxFit.contain,
-                                          errorBuilder: (context, e, s) {
-                                            Logs().w(
-                                              'Unable to preview image',
-                                              e,
-                                              s,
-                                            );
-                                            return const Center(
-                                              child: SizedBox(
-                                                width: 256,
-                                                height: 256,
-                                                child: Icon(
-                                                  Icons.broken_image_outlined,
-                                                  size: 64,
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                        Positioned(
-                                          right: 8,
-                                          bottom: 8,
-                                          child: IconButton.filledTonal(
-                                            onPressed: () => editImage(i),
-                                            icon: const Icon(
-                                              Icons.edit_outlined,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (uniqueFileType != 'image')
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0),
-                      child: Row(
-                        children: [
-                          Icon(
-                            uniqueFileType == null
-                                ? Icons.description_outlined
-                                : uniqueFileType == 'video'
-                                ? Icons.video_file_outlined
-                                : uniqueFileType == 'audio'
-                                ? Icons.audio_file_outlined
-                                : Icons.description_outlined,
-                            size: 32,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  fileName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  '$sizeString - $fileTypes',
-                                  style: theme.textTheme.labelSmall,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (widget.files.length == 1 ||
-                      (AppSettings.useExperimentalGalleries.value &&
-                          widget.files.length > 1))
+                  if (_showMessage)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8.0),
                       child: DialogTextField(
@@ -804,6 +713,7 @@ class SendFileDialogState extends State<SendFileDialog> {
                             : null,
                         onSubmitted: (_) => _send(),
                         suffix: PopupMenuButton<String?>(
+                          enabled: !isSending,
                           initialValue: contentWarning,
                           onSelected: (value) {
                             setState(() {
@@ -848,13 +758,13 @@ class SendFileDialogState extends State<SendFileDialog> {
                       ),
                     ),
                   // Workaround for SwitchListTile.adaptive crashes in CupertinoDialog
-                  if ({'image', 'video'}.contains(uniqueFileType))
+                  if (compressionSupported || uniqueFileType == 'video')
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Switch.adaptive(
                           value: compressionSupported && compress,
-                          onChanged: compressionSupported
+                          onChanged: compressionSupported && !isSending
                               ? (v) => setState(() => compress = v)
                               : null,
                         ),
@@ -864,26 +774,18 @@ class SendFileDialogState extends State<SendFileDialog> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    L10n.of(context).compress,
-                                    style: theme.textTheme.titleMedium,
-                                    textAlign: TextAlign.left,
-                                  ),
-                                ],
+                              Text(
+                                l10n.compress,
+                                style: theme.textTheme.titleMedium,
                               ),
-                              if (!compress)
-                                Text(
-                                  ' ($sizeString)',
-                                  style: theme.textTheme.labelSmall,
-                                ),
-                              if (!compressionSupported)
-                                Text(
-                                  L10n.of(context).notSupportedOnThisDevice,
-                                  style: theme.textTheme.labelSmall,
-                                ),
+                              Text(
+                                !compressionSupported
+                                    ? l10n.notSupportedOnThisDevice
+                                    : PlatformInfos.isMobile
+                                    ? l10n.compressMediaHint
+                                    : l10n.compressImagesHint,
+                                style: theme.textTheme.labelSmall,
+                              ),
                             ],
                           ),
                         ),
