@@ -137,6 +137,12 @@ class _QuickSwitcherSwipeState extends State<QuickSwitcherSwipe> {
     }
   }
 
+  bool _onScrollStart(ScrollStartNotification notification) {
+    // A scrollable draft claims the drag, even when already at its end.
+    if (notification.metrics.axis == Axis.vertical) _start = null;
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) => Listener(
     behavior: HitTestBehavior.translucent,
@@ -144,7 +150,10 @@ class _QuickSwitcherSwipeState extends State<QuickSwitcherSwipe> {
     onPointerMove: _onPointerMove,
     onPointerUp: _onPointerEnd,
     onPointerCancel: _onPointerEnd,
-    child: widget.child,
+    child: NotificationListener<ScrollStartNotification>(
+      onNotification: _onScrollStart,
+      child: widget.child,
+    ),
   );
 }
 

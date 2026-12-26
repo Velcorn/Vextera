@@ -133,6 +133,8 @@ Future<_Matrix> _pumpChat(
   double width = 400,
   int extraRooms = 5,
 }) async {
+  final textController = TextEditingController();
+  addTearDown(textController.dispose);
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 800);
   tester.view.padding = const FakeViewPadding(bottom: 24);
@@ -180,11 +182,14 @@ Future<_Matrix> _pumpChat(
             state.pathParameters['roomid']!,
           )!;
           final name = room.getLocalizedDisplayname();
-          const input = Material(
-            borderRadius: BorderRadius.all(Radius.circular(28)),
+          final input = Material(
+            borderRadius: const BorderRadius.all(Radius.circular(28)),
             clipBehavior: Clip.antiAlias,
             child: TextField(
-              decoration: InputDecoration(
+              controller: textController,
+              maxLines: 8,
+              minLines: 1,
+              decoration: const InputDecoration(
                 border: InputBorder.none,
                 contentPadding: EdgeInsets.symmetric(horizontal: 20),
                 hintText: 'Message',
@@ -275,6 +280,50 @@ void main() {
         await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
       }
     }
+  });
+
+  testWidgets('scrollable draft claims input swipes at both ends', (
+    tester,
+  ) async {
+    await _pumpChat(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      List.filled(12, 'Line').join('\n'),
+    );
+    await tester.pumpAndSettle();
+
+    final field = find.byType(EditableText);
+    final editable = tester.widget<EditableText>(field);
+    final scrollable = find.descendant(
+      of: field,
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(scrollable).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+
+    for (final offset in [position.minScrollExtent, position.maxScrollExtent]) {
+      position.jumpTo(offset);
+      await tester.pumpAndSettle();
+      expect(position.pixels, offset);
+      await _openSwitcher(tester);
+      expect(find.text('Recent'), findsNothing);
+      expect(editable.focusNode.hasFocus, isTrue);
+    }
+  });
+
+  testWidgets('input swipe opens the switcher and keeps a short draft', (
+    tester,
+  ) async {
+    await _pumpChat(tester);
+    final input = find.byType(TextField);
+    await tester.enterText(input, 'Short draft');
+    await tester.pumpAndSettle();
+    final controller = tester.widget<TextField>(input).controller!;
+
+    await _openSwitcher(tester);
+    expect(find.text('Recent'), findsOneWidget);
+    expect(controller.text, 'Short draft');
+    await _flushMarquee(tester);
   });
 
   testWidgets('input swipe opens four other chats and navigates to a room', (
