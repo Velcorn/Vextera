@@ -37,14 +37,15 @@ Vextera includes everything Extera has, plus these changes:
 - **Draft badges** on chats with unsent text.
 - **Quick switcher** for recent chats: Ctrl+K on desktop, swipe up on the input bar on mobile.
   It shows who is typing and can be limited to chats you were active in.
+  Drag it up to see eight chats instead of four.
 - **Local chat names** that only you see.
 
 ### Bridged chats (Telegram, WhatsApp, Signal, ...)
 
 - **Bridge badge** on chat avatars and bridge details in message info.
 - **Muting:** a setting to mute notifications from bridged chats.
-- **Read receipts** that work with bridges: a reaction or reply from the other
-  person counts as read, which fixes the stuck single check in Telegram chats.
+- **Read receipts** that work with bridges: in 1:1 chats, any message, sticker or
+  reaction from the other person counts as read, which fixes the stuck single check in Telegram chats.
 
 ### Search and history
 
@@ -59,6 +60,11 @@ Vextera includes everything Extera has, plus these changes:
 - **Quick edit:** double tap your own message to edit it.
 - **Emoji autocomplete** also matches short names. Composer suggestions work with the keyboard.
 - **Emoji and sticker button** can be hidden.
+- **Gallery app** (Android): pick photos and videos in a gallery app of your choice, by default
+  Fossify Gallery if installed, otherwise the Android photo picker.
+- **Attachment menu:** choose what the + button offers.
+- **Send dialog:** shows the selected files as tiles; add more or remove some before sending.
+- **Image viewer:** double tap zooms in steps (2.5x, then 5x).
 - **Media, links & files:** a Telegram-style overview in chat details.
   Long-press an item to jump to its message, save or share it; swipe between
   images and videos in the viewer.
@@ -71,6 +77,7 @@ Vextera includes everything Extera has, plus these changes:
 
 - **Search** in Settings.
 - **Themes:** Choose Dracula as a base color and optionally enable Pure Black for AMOLED.
+  Long-press a color to see its name.
 - **Song colors:** colors from the cover of the current song on Android, with
   [Noxio](https://github.com/Velcorn/Noxio) or any other player that shares its
   cover. When the music is paused or has no cover, your chosen color returns.
