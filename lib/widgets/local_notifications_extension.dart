@@ -109,7 +109,7 @@ extension LocalNotificationsExtension on MatrixState {
             event.room.setReadMarker(
               event.eventId,
               mRead: event.eventId,
-              public: shouldSendPublicReadReceipts(client, roomId),
+              public: shouldSendPublicReadReceipts(event.room.client, roomId),
             );
             break;
           case DesktopNotificationActions.openChat:

@@ -28,6 +28,7 @@ abstract class ClientManager {
 
   static Future<List<Client>> getClients({
     bool initialize = true,
+    Future<Client> Function(String, SharedPreferences)? clientFactory,
     required SharedPreferences store,
   }) async {
     final clientNames = <String>{};
@@ -43,7 +44,9 @@ abstract class ClientManager {
       await store.setStringList(clientNamespace, clientNames.toList());
     }
     final clients = (await Future.wait(
-      clientNames.map((name) => _tryCreateClient(name, store)),
+      clientNames.map(
+        (name) => _tryCreateClient(name, store, clientFactory ?? createClient),
+      ),
     )).nonNulls.toList();
     if (clients.isEmpty) {
       throw const DatabaseKeyUnavailableException(
@@ -71,7 +74,7 @@ abstract class ClientManager {
         ),
       );
     }
-    if (clients.length > 1 && clients.any((c) => !c.isLogged())) {
+    if (initialize && clients.length > 1 && clients.any((c) => !c.isLogged())) {
       final loggedOutClients = clients.where((c) => !c.isLogged()).toList();
       for (final client in loggedOutClients) {
         Logs().w(
@@ -85,15 +88,17 @@ abstract class ClientManager {
     return clients;
   }
 
-  /// Returns null if the client database is encrypted with a key that is
-  /// currently unavailable (e.g. locked keyring). Such clients are skipped for
-  /// this session but kept in the store, so they come back once unlocked.
+  /// Keep temporarily unavailable clients in the store for the next session.
   static Future<Client?> _tryCreateClient(
     String clientName,
     SharedPreferences store,
+    Future<Client> Function(String, SharedPreferences) factory,
   ) async {
     try {
-      return await createClient(clientName, store);
+      return await factory(clientName, store);
+    } on DatabaseBusyException catch (e, s) {
+      Logs().w('Skipping client $clientName, database busy', e, s);
+      return null;
     } on DatabaseKeyUnavailableException catch (e, s) {
       Logs().e('Skipping client $clientName, database key unavailable', e, s);
       final l10n = await lookupL10n(PlatformDispatcher.instance.locale);

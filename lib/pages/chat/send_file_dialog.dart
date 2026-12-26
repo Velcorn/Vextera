@@ -100,7 +100,13 @@ class SendFileDialogState extends State<SendFileDialog> {
       _labelTextController.clear();
       contentWarning = null;
     }
-    final scaffoldMessenger = ScaffoldMessenger.of(widget.outerContext);
+    final label = _labelTextController.text.trim();
+    // The upload outlives the dialog state.
+    final widget = this.widget;
+    final outerContext = widget.outerContext;
+    if (!outerContext.mounted) return;
+    var uploadStarted = false;
+    final scaffoldMessenger = ScaffoldMessenger.of(outerContext);
     final l10n = L10n.of(context);
     final convertLinebreaks = Matrix.of(
       context,
@@ -113,17 +119,20 @@ class SendFileDialogState extends State<SendFileDialog> {
       final clientConfig = await widget.room.client.getConfig();
       final maxUploadSize = clientConfig.mUploadSize ?? 100 * 1000 * 1000;
 
-      if (mounted) {
-        Navigator.of(context, rootNavigator: false).pop();
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
       }
-
-      await ForegroundTaskManager.startFileUpload(context);
+      if (outerContext.mounted) {
+        uploadStarted = await ForegroundTaskManager.startFileUpload(outerContext);
+      }
 
       final useGalleries =
           AppSettings.useExperimentalGalleries.value && _files.length > 1;
 
       if (useGalleries) {
         await _sendGallery(
+          widget,
+          label,
           scaffoldMessenger,
           l10n,
           maxUploadSize,
@@ -145,7 +154,9 @@ class SendFileDialogState extends State<SendFileDialog> {
               mimeType.startsWith('video') &&
               length > minSizeToCompress &&
               compress) {
-            scaffoldMessenger.showLoadingSnackBar(l10n.compressVideo);
+            if (scaffoldMessenger.mounted) {
+              scaffoldMessenger.showLoadingSnackBar(l10n.compressVideo);
+            }
             file = await xfile.resizeVideo();
           } else if (mimeType != null &&
               mimeType.startsWith('image') &&
@@ -184,30 +195,35 @@ class SendFileDialogState extends State<SendFileDialog> {
               mimeType != null &&
               mimeType.startsWith('video')) {
             try {
-              scaffoldMessenger.showLoadingSnackBar(
-                l10n.generatingVideoThumbnail,
-              );
+              if (scaffoldMessenger.mounted) {
+                scaffoldMessenger.showLoadingSnackBar(
+                  l10n.generatingVideoThumbnail,
+                );
+              }
               thumbnail = await xfile.getVideoThumbnail();
             } catch (e) {
               Logs().e("Failed to generate video thumbnail", e);
-              scaffoldMessenger.showLoadingSnackBar(
-                e.toLocalizedString(widget.outerContext),
-              );
+              if (outerContext.mounted && scaffoldMessenger.mounted) {
+                scaffoldMessenger.showLoadingSnackBar(
+                  e.toLocalizedString(outerContext),
+                );
+              }
             }
           }
 
           if (_files.length > 1) {
-            scaffoldMessenger.showLoadingSnackBar(
-              l10n.sendingAttachmentCountOfCount(
-                _files.indexOf(xfile) + 1,
-                _files.length,
-              ),
-            );
+            if (scaffoldMessenger.mounted) {
+              scaffoldMessenger.showLoadingSnackBar(
+                l10n.sendingAttachmentCountOfCount(
+                  _files.indexOf(xfile) + 1,
+                  _files.length,
+                ),
+              );
+            }
           } else {
-            scaffoldMessenger.clearSnackBars();
+            if (scaffoldMessenger.mounted) scaffoldMessenger.clearSnackBars();
           }
 
-          final label = _labelTextController.text.trim();
           final extraContent = <String, dynamic>{};
 
           if (contentWarning != null) {
@@ -243,7 +259,7 @@ class SendFileDialogState extends State<SendFileDialog> {
             };
           }
 
-          widget.onClearReply?.call();
+          if (widget.outerContext.mounted) widget.onClearReply?.call();
 
           try {
             await widget.room.sendFileEvent(
@@ -266,16 +282,20 @@ class SendFileDialogState extends State<SendFileDialog> {
               milliseconds: retryAfterMs + 1000,
             );
 
-            scaffoldMessenger.showSnackBar(
-              SnackBar(
-                content: Text(
-                  l10n.serverLimitReached(retryAfterDuration.inSeconds),
+            if (scaffoldMessenger.mounted) {
+              scaffoldMessenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    l10n.serverLimitReached(retryAfterDuration.inSeconds),
+                  ),
                 ),
-              ),
-            );
+              );
+            }
             await Future.delayed(retryAfterDuration);
 
-            scaffoldMessenger.showLoadingSnackBar(l10n.sendingAttachment);
+            if (scaffoldMessenger.mounted) {
+              scaffoldMessenger.showLoadingSnackBar(l10n.sendingAttachment);
+            }
 
             await widget.room.sendFileEvent(
               file,
@@ -290,23 +310,18 @@ class SendFileDialogState extends State<SendFileDialog> {
           }
         }
       }
-      scaffoldMessenger.clearSnackBars();
-      await ForegroundTaskManager.stopTask(taskType: .fileUpload);
+      if (scaffoldMessenger.mounted) scaffoldMessenger.clearSnackBars();
     } catch (e) {
       Logs().e('error on send', e);
-      if (mounted) {
-        setState(() {
-          isSending = false;
-        });
-      }
-      scaffoldMessenger.clearSnackBars();
-      final theme = Theme.of(widget.outerContext);
+      if (scaffoldMessenger.mounted) scaffoldMessenger.clearSnackBars();
+      if (!outerContext.mounted || !scaffoldMessenger.mounted) rethrow;
+      final theme = Theme.of(outerContext);
       scaffoldMessenger.showSnackBar(
         SnackBar(
           backgroundColor: theme.colorScheme.errorContainer,
           closeIconColor: theme.colorScheme.onErrorContainer,
           content: Text(
-            e.toLocalizedString(widget.outerContext),
+            e.toLocalizedString(outerContext),
             style: TextStyle(color: theme.colorScheme.onErrorContainer),
           ),
           duration: const Duration(seconds: 30),
@@ -314,9 +329,16 @@ class SendFileDialogState extends State<SendFileDialog> {
         ),
       );
       rethrow;
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSending = false;
+        });
+      }
+      if (uploadStarted) {
+        await ForegroundTaskManager.stopTask(taskType: .fileUpload);
+      }
     }
-
-    return;
   }
 
   Future<String> _calcCombinedFileSize() async {
@@ -329,11 +351,13 @@ class SendFileDialogState extends State<SendFileDialog> {
   /// the MSC4274 item content map. Mirrors the upload/encryption/content
   /// building of [Room.sendFileEvent].
   Future<Map<String, dynamic>> _prepareGalleryItem({
+    required SendFileDialog widget,
     required ScaffoldMessengerState scaffoldMessenger,
     required L10n l10n,
     required int maxUploadSize,
     required XFile xfile,
   }) async {
+    final outerContext = widget.outerContext;
     final length = await xfile.length();
     final mimeType = xfile.mimeType ?? lookupMimeType(xfile.path);
     final name = xfile.name.isNotEmpty
@@ -349,7 +373,9 @@ class SendFileDialogState extends State<SendFileDialog> {
         mimeType.startsWith('video') &&
         length > minSizeToCompress &&
         compress) {
-      scaffoldMessenger.showLoadingSnackBar(l10n.compressVideo);
+      if (scaffoldMessenger.mounted) {
+        scaffoldMessenger.showLoadingSnackBar(l10n.compressVideo);
+      }
       file = await xfile.resizeVideo();
     } else if (mimeType != null &&
         mimeType.startsWith('image') &&
@@ -385,22 +411,28 @@ class SendFileDialogState extends State<SendFileDialog> {
         mimeType != null &&
         mimeType.startsWith('video')) {
       try {
-        scaffoldMessenger.showLoadingSnackBar(l10n.generatingVideoThumbnail);
+        if (scaffoldMessenger.mounted) {
+          scaffoldMessenger.showLoadingSnackBar(l10n.generatingVideoThumbnail);
+        }
         thumbnail = await xfile.getVideoThumbnail();
       } catch (e) {
         Logs().e("Failed to generate video thumbnail", e);
-        scaffoldMessenger.showLoadingSnackBar(
-          e.toLocalizedString(widget.outerContext),
-        );
+        if (outerContext.mounted && scaffoldMessenger.mounted) {
+          scaffoldMessenger.showLoadingSnackBar(
+            e.toLocalizedString(outerContext),
+          );
+        }
       }
     }
 
-    scaffoldMessenger.showLoadingSnackBar(
-      l10n.sendingAttachmentCountOfCount(
-        _files.indexOf(xfile) + 1,
-        _files.length,
-      ),
-    );
+    if (scaffoldMessenger.mounted) {
+      scaffoldMessenger.showLoadingSnackBar(
+        l10n.sendingAttachmentCountOfCount(
+          _files.indexOf(xfile) + 1,
+          _files.length,
+        ),
+      );
+    }
 
     final client = widget.room.client;
 
@@ -509,6 +541,8 @@ class SendFileDialogState extends State<SendFileDialog> {
 
   /// Sends all files as a single MSC4274 gallery event.
   Future<void> _sendGallery(
+    SendFileDialog widget,
+    String label,
     ScaffoldMessengerState scaffoldMessenger,
     L10n l10n,
     int maxUploadSize,
@@ -518,6 +552,7 @@ class SendFileDialogState extends State<SendFileDialog> {
     for (final xfile in _files) {
       items.add(
         await _prepareGalleryItem(
+          widget: widget,
           scaffoldMessenger: scaffoldMessenger,
           l10n: l10n,
           maxUploadSize: maxUploadSize,
@@ -526,16 +561,14 @@ class SendFileDialogState extends State<SendFileDialog> {
       );
     }
 
-    final label = _labelTextController.text.trim();
-
     final content = <String, dynamic>{
       'msgtype': MessageTypes.Gallery,
       'body': label,
       'itemtypes': items,
-      ...extraGalleryContent(label, convertLinebreaks),
+      ...extraGalleryContent(widget, label, convertLinebreaks),
     };
 
-    widget.onClearReply?.call();
+    if (widget.outerContext.mounted) widget.onClearReply?.call();
 
     final txid = widget.room.client.generateUniqueTransactionId();
     try {
@@ -554,14 +587,20 @@ class SendFileDialogState extends State<SendFileDialog> {
       }
       final retryAfterDuration = Duration(milliseconds: retryAfterMs + 1000);
 
-      scaffoldMessenger.showSnackBar(
-        SnackBar(
-          content: Text(l10n.serverLimitReached(retryAfterDuration.inSeconds)),
-        ),
-      );
+      if (scaffoldMessenger.mounted) {
+        scaffoldMessenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n.serverLimitReached(retryAfterDuration.inSeconds),
+            ),
+          ),
+        );
+      }
       await Future.delayed(retryAfterDuration);
 
-      scaffoldMessenger.showLoadingSnackBar(l10n.sendingAttachment);
+      if (scaffoldMessenger.mounted) {
+        scaffoldMessenger.showLoadingSnackBar(l10n.sendingAttachment);
+      }
 
       await widget.room.sendEvent(
         content,
@@ -577,6 +616,7 @@ class SendFileDialogState extends State<SendFileDialog> {
   /// Builds the caption/format/content-warning/reply keys for the gallery
   /// event content, mirroring the per-file extraContent logic.
   Map<String, dynamic> extraGalleryContent(
+    SendFileDialog widget,
     String label,
     bool convertLinebreaks,
   ) {

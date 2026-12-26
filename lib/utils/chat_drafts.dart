@@ -14,10 +14,17 @@ class ChatDrafts extends ChangeNotifier {
   String _key(String userId, String roomId) =>
       'draft_by_account_${Uri.encodeComponent(userId)}/$roomId';
 
-  String? textFor(String userId, String roomId) {
+  String _draftKey(String userId, String roomId, String? threadRootEventId) {
     final key = _key(userId, roomId);
+    return threadRootEventId == null
+        ? key
+        : '$key/thread/${Uri.encodeComponent(threadRootEventId)}';
+  }
+
+  String? textFor(String userId, String roomId, {String? threadRootEventId}) {
+    final key = _draftKey(userId, roomId, threadRootEventId);
     final text = _pending[key] ?? _preferences.getString(key);
-    if (text != null) return text;
+    if (threadRootEventId != null || text != null) return text;
 
     // Legacy drafts have no owner. The first lookup claims the draft.
     final legacyKey = 'draft_$roomId';
@@ -41,9 +48,20 @@ class ChatDrafts extends ChangeNotifier {
   bool hasDraft(String userId, String roomId) =>
       textFor(userId, roomId)?.trim().isNotEmpty ?? false;
 
-  void update(String userId, String roomId, String text) {
-    final hadDraft = hasDraft(userId, roomId);
-    final key = _key(userId, roomId);
+  void update(
+    String userId,
+    String roomId,
+    String text, {
+    String? threadRootEventId,
+  }) {
+    final hadDraft =
+        textFor(
+          userId,
+          roomId,
+          threadRootEventId: threadRootEventId,
+        )?.trim().isNotEmpty ??
+        false;
+    final key = _draftKey(userId, roomId, threadRootEventId);
     _pending[key] = text;
     _timers[key]?.cancel();
     _timers[key] = Timer(

@@ -21,9 +21,19 @@ import 'package:extera_next/utils/platform_infos.dart';
 
 import 'cipher.dart';
 
+class DatabaseBusyException implements Exception {
+  final Object cause;
+  const DatabaseBusyException(this.cause);
+
+  @override
+  String toString() => 'DatabaseBusyException: $cause';
+}
+
 Future<DatabaseApi> flutterMatrixSdkDatabaseBuilder(String clientName) async {
   try {
     return await _constructDatabaseWithRetry(clientName);
+  } on DatabaseBusyException {
+    rethrow;
   } on DatabaseKeyUnavailableException catch (e, s) {
     // Keep the database file: it is intact and can be opened again as soon as
     // the keyring is unlocked.
@@ -75,7 +85,7 @@ Future<DatabaseApi> _constructDatabaseWithRetry(String clientName) async {
     }
   }
 
-  Error.throwWithStackTrace(lastError!, lastStackTrace!);
+  Error.throwWithStackTrace(DatabaseBusyException(lastError!), lastStackTrace!);
 }
 
 Future<void> _ensureIncrementalAutoVacuum(Database database) async {
@@ -127,6 +137,7 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
 
   final cipher = await getDatabaseCipher(
     databaseIsEncrypted: await _isEncryptedDatabaseFile(path),
+    isClientDatabaseEncrypted: _isClientDatabaseEncrypted,
   );
 
   // in case we got a cipher, we use the encryption helper
@@ -212,15 +223,19 @@ Future<String> _getDatabasePath(String clientName) async {
   return join(databaseDirectory.path, '$clientName.sqlite');
 }
 
-Future<void> _migrateLegacyLocation(
-  String sqlFilePath,
-  String clientName,
-) async {
+Future<String> _legacyDatabasePath(String clientName) async {
   final oldPath = PlatformInfos.isDesktop
       ? (await getApplicationSupportDirectory()).path
       : await getDatabasesPath();
 
-  final oldFilePath = join(oldPath, clientName);
+  return join(oldPath, clientName);
+}
+
+Future<void> _migrateLegacyLocation(
+  String sqlFilePath,
+  String clientName,
+) async {
+  final oldFilePath = await _legacyDatabasePath(clientName);
   if (oldFilePath == sqlFilePath) return;
 
   final maybeOldFile = File(oldFilePath);
@@ -243,6 +258,12 @@ Future<void> _moveDatabaseAside(String path) async {
   }
 }
 
+Future<bool> _isClientDatabaseEncrypted(String name) async {
+  final path = await _getDatabasePath(name);
+  if (await _isEncryptedDatabaseFile(path)) return true;
+  return _isEncryptedDatabaseFile(await _legacyDatabasePath(name));
+}
+
 /// Plain SQLite files start with this header, SQLCipher files look random.
 const _sqliteHeader = 'SQLite format 3\u0000';
 
@@ -263,7 +284,9 @@ Future<bool> _isEncryptedDatabaseFile(String path) async {
 bool _isDatabaseBusy(Object error) {
   final text = error.toString().toLowerCase();
 
-  return text.contains('database is locked') ||
+  return text.contains('database table is locked') ||
+      text.contains('database schema is locked') ||
+      text.contains('database is locked') ||
       text.contains('database is busy') ||
       text.contains('sqlite_busy') ||
       text.contains('sqlite_locked');

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,18 +6,65 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat/send_file_dialog.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/dialog_text_field.dart';
+import 'package:extera_next/widgets/matrix.dart';
 
-class _Room extends Fake implements Room {}
+class _Client extends Fake implements Client {
+  final config = Completer<MediaConfig>();
+
+  @override
+  bool get convertLinebreaksInFormatting => false;
+
+  @override
+  Future<MediaConfig> getConfig({
+    Duration cacheLifetime = const Duration(days: 3),
+    bool throwOnUpdateFailure = false,
+  }) => config.future;
+}
+
+class _Matrix extends Fake implements MatrixState {
+  _Matrix(this.client);
+
+  @override
+  final Client client;
+
+  @override
+  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
+      '_Matrix';
+}
+
+class _Room extends Fake implements Room {
+  @override
+  final _Client client = _Client();
+  final sent = <String>[];
+
+  @override
+  Future<String?> sendFileEvent(
+    MatrixFile file, {
+    String? txid,
+    Event? inReplyTo,
+    String? editEventId,
+    int? shrinkImageMaxDimension,
+    MatrixImageFile? thumbnail,
+    Map<String, dynamic>? extraContent,
+    String? threadRootEventId,
+    String? threadLastEventId,
+    bool displayPendingEvent = true,
+  }) async {
+    sent.add(file.name);
+    return null;
+  }
+}
 
 class _Dialog extends SendFileDialog {
-  _Dialog(BuildContext context, List<XFile> files)
-    : super(room: _Room(), thread: null, files: files, outerContext: context);
+  const _Dialog(BuildContext context, List<XFile> files, Room room)
+    : super(room: room, thread: null, files: files, outerContext: context);
 
   @override
   SendFileDialogState createState() => _State();
@@ -37,6 +85,7 @@ Future<void> _open(
   List<XFile> files, {
   double width = 360,
   bool galleries = false,
+  _Room? room,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 800);
@@ -47,12 +96,16 @@ Future<void> _open(
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: L10n.localizationsDelegates,
+      builder: (_, child) => Provider<MatrixState>.value(
+        value: _Matrix(room?.client ?? _Client()),
+        child: child,
+      ),
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
             onPressed: () => showDialog<void>(
               context: context,
-              builder: (_) => _Dialog(context, files),
+              builder: (_) => _Dialog(context, files, room ?? _Room()),
             ),
             child: const Text('Open'),
           ),
@@ -66,6 +119,24 @@ Future<void> _open(
 }
 
 void main() {
+  testWidgets('dismissing during getConfig still sends and keeps the page', (
+    tester,
+  ) async {
+    final room = _Room();
+    await _open(tester, [_file('doc.pdf')], room: room);
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    expect(room.sent, isEmpty);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(_Dialog), findsNothing);
+
+    room.client.config.complete(MediaConfig());
+    await tester.pumpAndSettle();
+    expect(room.sent, ['doc.pdf']);
+    expect(find.text('Open'), findsOneWidget);
+  });
+
   for (final width in [360.0, 1280.0]) {
     testWidgets('mixed files at $width with galleries', (tester) async {
       await _open(

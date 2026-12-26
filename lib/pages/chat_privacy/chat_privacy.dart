@@ -42,7 +42,7 @@ class ChatPrivacyController extends State<ChatPrivacy> {
   bool get sendTypingNotifications {
     final client = Matrix.of(context).client;
     if (!privacySettingsEnabled) {
-      return AppSettings.sendPublicReadReceipts.value;
+      return AppSettings.sendTypingNotifications.value;
     }
     final content = client.accountData[_eventKey]!.content;
     return content.tryGet<bool>('typing_notifications') ??

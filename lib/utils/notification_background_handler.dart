@@ -7,8 +7,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_vodozemac/flutter_vodozemac.dart' as vod;
 import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/client_download_content_extension.dart';
 import 'package:extera_next/utils/client_manager.dart';
@@ -80,7 +80,7 @@ void notificationTapBackground(
     await vod.init();
     _vodInitialized = true;
   }
-  final store = await SharedPreferences.getInstance();
+  final store = await AppSettings.init();
   final clients = await ClientManager.getClients(
     initialize: false,
     store: store,

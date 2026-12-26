@@ -38,9 +38,9 @@ class ForegroundTaskManager {
     );
   }
 
-  static Future<void> startFileUpload(BuildContext context) async {
-    if (_currentTask != null) return;
-    if (!PlatformInfos.isAndroid) return;
+  static Future<bool> startFileUpload(BuildContext context) async {
+    if (_currentTask != null) return false;
+    if (!PlatformInfos.isAndroid) return false;
     final l10n = L10n.of(context);
 
     await _initTask(context);
@@ -52,6 +52,7 @@ class ForegroundTaskManager {
       notificationButtons: [],
     );
     _currentTask = .fileUpload;
+    return true;
   }
 
   static Future<void> startLivekitCall(

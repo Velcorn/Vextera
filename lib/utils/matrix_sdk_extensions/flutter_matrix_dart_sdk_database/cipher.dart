@@ -41,15 +41,24 @@ bool _keyMissingForEncryptedDatabase = false;
 /// and concurrent read-then-write could otherwise generate different keys.
 Future<void> _cipherLock = Future.value();
 
-Future<String?> getDatabaseCipher({required bool databaseIsEncrypted}) {
+Future<String?> getDatabaseCipher({
+  required bool databaseIsEncrypted,
+  required Future<bool> Function(String) isClientDatabaseEncrypted,
+}) {
   final result = _cipherLock.then(
-    (_) => _getDatabaseCipher(databaseIsEncrypted: databaseIsEncrypted),
+    (_) => _getDatabaseCipher(
+      databaseIsEncrypted: databaseIsEncrypted,
+      isClientDatabaseEncrypted: isClientDatabaseEncrypted,
+    ),
   );
   _cipherLock = result.then<void>((_) {}, onError: (_) {});
   return result;
 }
 
-Future<String?> _getDatabaseCipher({required bool databaseIsEncrypted}) async {
+Future<String?> _getDatabaseCipher({
+  required bool databaseIsEncrypted,
+  required Future<bool> Function(String) isClientDatabaseEncrypted,
+}) async {
   const secureStorage = FlutterSecureStorage();
 
   final String? storedPassword;
@@ -86,11 +95,7 @@ Future<String?> _getDatabaseCipher({required bool databaseIsEncrypted}) async {
     );
   }
 
-  if (_keyMissingForEncryptedDatabase) {
-    throw const DatabaseKeyUnavailableException(
-      'Refusing to create a new key while another database misses its key',
-    );
-  }
+  await ensureCanGenerateDatabaseKey(isClientDatabaseEncrypted);
 
   try {
     final newPassword = _generatePassword();
@@ -102,6 +107,34 @@ Future<String?> _getDatabaseCipher({required bool databaseIsEncrypted}) async {
     Logs().w('Unable to init database encryption', e, s);
     _sendNoEncryptionWarning(e);
     return null;
+  }
+}
+
+@visibleForTesting
+Future<void> ensureCanGenerateDatabaseKey(
+  Future<bool> Function(String) isClientDatabaseEncrypted,
+) async {
+  if (_keyMissingForEncryptedDatabase) {
+    throw const DatabaseKeyUnavailableException(
+      'Refusing to create a new key while another database misses its key',
+    );
+  }
+
+  try {
+    final names = AppSettings.store.getStringList(
+      ClientManager.clientNamespace,
+    );
+    for (final name in names ?? const <String>[]) {
+      if (await isClientDatabaseEncrypted(name)) {
+        throw const DatabaseKeyUnavailableException(
+          'Another stored client has an encrypted database',
+        );
+      }
+    }
+  } on DatabaseKeyUnavailableException {
+    rethrow;
+  } catch (e) {
+    throw DatabaseKeyUnavailableException(e);
   }
 }
 

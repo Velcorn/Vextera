@@ -55,4 +55,28 @@ void main() {
     expect(drafts.textFor(firstUser, room), isNull);
     expect(drafts.textFor(secondUser, room), 'Another draft');
   });
+
+  test(
+    'thread drafts persist separately and do not set the room badge',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = await SharedPreferences.getInstance();
+      final drafts = ChatDrafts(store);
+      drafts.update('user', 'room', 'first', threadRootEventId: 'a');
+      drafts.update('user', 'room', 'second', threadRootEventId: 'b');
+      expect(drafts.hasDraft('user', 'room'), isFalse);
+      drafts.update('user', 'room', 'main');
+      drafts.dispose();
+
+      final restored = ChatDrafts(store);
+      expect(store.getString('draft_by_account_user/room'), 'main');
+      expect(restored.textFor('user', 'room', threadRootEventId: 'a'), 'first');
+      expect(
+        restored.textFor('user', 'room', threadRootEventId: 'b'),
+        'second',
+      );
+      expect(restored.hasDraft('user', 'room'), isTrue);
+      restored.dispose();
+    },
+  );
 }

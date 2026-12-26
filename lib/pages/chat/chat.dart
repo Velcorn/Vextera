@@ -641,7 +641,9 @@ class ChatController extends State<ChatPageWithRoom>
   void _loadDraft() {
     final userId = widget.room.client.userID;
     if (userId == null) return;
-    final draft = Matrix.of(context).chatDrafts.textFor(userId, roomId);
+    final draft = Matrix.of(
+      context,
+    ).chatDrafts.textFor(userId, roomId, threadRootEventId: threadRootEventId);
     if (draft != null && draft.isNotEmpty) {
       sendController.text = draft;
       _inputTextIsEmpty = false;
@@ -651,7 +653,12 @@ class ChatController extends State<ChatPageWithRoom>
   void _updateDraft(String text) {
     final userId = widget.room.client.userID;
     if (userId == null) return;
-    Matrix.of(context).chatDrafts.update(userId, roomId, text);
+    Matrix.of(context).chatDrafts.update(
+      userId,
+      roomId,
+      text,
+      threadRootEventId: threadRootEventId,
+    );
   }
 
   void _shareItems([_]) async {
@@ -863,18 +870,28 @@ class ChatController extends State<ChatPageWithRoom>
   Future<void>? loadTimelineFuture;
   Map<String, Thread>? threads = {};
 
+  bool _installTimeline(Timeline loaded) {
+    if (!mounted) {
+      loaded.cancelSubscriptions();
+      return false;
+    }
+    timeline = loaded;
+    return true;
+  }
+
   Future<void> _loadRoomTimeline({String? eventContextId}) async {
     try {
       timeline?.cancelSubscriptions();
-      timeline = await room.getTimeline(
+      final loaded = await room.getTimeline(
         onUpdate: updateView,
         eventContextId: eventContextId,
       );
+      if (!_installTimeline(loaded)) return;
     } catch (e, s) {
       Logs().w('Unable to load timeline on event ID $eventContextId', e, s);
-      // if (!mounted) return;
-      timeline = await room.getTimeline(onUpdate: updateView);
       if (!mounted) return;
+      final loaded = await room.getTimeline(onUpdate: updateView);
+      if (!_installTimeline(loaded)) return;
       if (e is TimeoutException || e is IOException) {
         _showScrollUpMaterialBanner(eventContextId!);
       }
@@ -889,10 +906,11 @@ class ChatController extends State<ChatPageWithRoom>
     }
     try {
       timeline?.cancelSubscriptions();
-      timeline = await thread!.getTimeline(
+      final loaded = await thread!.getTimeline(
         onUpdate: updateView,
         eventContextId: eventContextId,
       );
+      if (!_installTimeline(loaded)) return;
       Logs().v("Thread timeline loaded ${timeline?.events.length}");
     } catch (e, s) {
       Logs().w(
@@ -901,8 +919,8 @@ class ChatController extends State<ChatPageWithRoom>
         s,
       );
       if (!mounted) return;
-      timeline = await thread!.getTimeline(onUpdate: updateView);
-      if (!mounted) return;
+      final loaded = await thread!.getTimeline(onUpdate: updateView);
+      if (!_installTimeline(loaded)) return;
       if (e is TimeoutException || e is IOException) {
         _showScrollUpMaterialBanner(eventContextId!);
       }
@@ -916,7 +934,9 @@ class ChatController extends State<ChatPageWithRoom>
     _cancelRefill();
     _scrollAnchorEventId = null;
     await Matrix.of(context).client.roomsLoading;
+    if (!mounted) return;
     await Matrix.of(context).client.accountDataLoading;
+    if (!mounted) return;
     threads = null;
     if (eventContextId != null &&
         (!eventContextId.isValidMatrixIdStrict() ||
@@ -928,6 +948,7 @@ class ChatController extends State<ChatPageWithRoom>
     } else {
       await _loadThreadTimeline(eventContextId: eventContextId);
     }
+    if (!mounted) return;
     _cancelRefill();
     // Loading the timeline runs room.postLoad(), which can populate pin IDs.
     pinnedEvents.refresh();

@@ -635,7 +635,7 @@ class BackgroundPush {
     var client = clientFromInstance(i, clients);
     if (client == null) {
       Logs().w('[Push] New endpoint for unknown instance $i');
-      if (clients.isEmpty) return;
+      if (clients.length != 1) return;
       // Workaround for stale UnifiedPush instance names.
       client = clients.first;
     }
