@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Contrast, Hct;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:extera_next/config/app_settings.dart';
@@ -48,10 +50,10 @@ Future<Covers> start(WidgetTester tester, SongColors colors) async {
 
 void main() {
   test(
-    'solid red uses content, grey is monochrome, empty has no seed',
+    'solid red uses tonalSpot, grey is monochrome, empty has no seed',
     () async {
       final seed = (await SongColors().extract(red))!;
-      expect(seed.variant, DynamicSchemeVariant.content);
+      expect(seed.variant, DynamicSchemeVariant.tonalSpot);
       final hue = HSVColor.fromColor(seed.color).hue;
       expect(hue, anyOf(lessThan(5), greaterThan(355)));
       expect(await songSeedFromPixels(Int32List.fromList([0xffbbbbbb])), (
@@ -61,6 +63,35 @@ void main() {
       expect(await songSeedFromPixels(Int32List(0)), isNull);
     },
   );
+
+  test('saturated covers keep primary container tone and contrast', () async {
+    for (final argb in [0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffff00]) {
+      final pixels = Int32List.fromList(List.filled(64, argb));
+      final seed = (await songSeedFromPixels(pixels))!;
+      for (final brightness in Brightness.values) {
+        final scheme = ColorScheme.fromSeed(
+          seedColor: seed.color,
+          dynamicSchemeVariant: seed.variant,
+          brightness: brightness,
+        );
+        final tone = Hct.fromInt(scheme.primaryContainer.toARGB32()).tone;
+        final foreground = Hct.fromInt(
+          scheme.onPrimaryContainer.toARGB32(),
+        ).tone;
+        final reason = '${seed.color} in $brightness';
+        expect(
+          tone,
+          closeTo(brightness == Brightness.dark ? 30 : 90, 1.5),
+          reason: reason,
+        );
+        expect(
+          Contrast.ratioOfTones(foreground, tone),
+          greaterThanOrEqualTo(4.5),
+          reason: reason,
+        );
+      }
+    }
+  });
 
   testWidgets('quick skips publish only the final cover', (tester) async {
     final colors = SongColors(supported: true, extract: songSeedFromPixels);

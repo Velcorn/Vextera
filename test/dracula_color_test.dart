@@ -7,10 +7,13 @@ import 'package:matrix/matrix.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/config/dracula_theme.dart';
 import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/generated/l10n/l10n_en.dart';
+import 'package:extera_next/pages/settings_style/color_label.dart';
 import 'package:extera_next/pages/settings_style/settings_style.dart';
 import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/segmented_button/segmented_button.dart';
@@ -54,7 +57,7 @@ class _AndroidStyleController extends SettingsStyleController {
   bool get showSongColors => true;
 }
 
-Future<void> _fonts() async {
+Future<void> loadStyleFonts() async {
   final path =
       '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
   for (final family in ['Roboto', 'MaterialIcons']) {
@@ -68,13 +71,15 @@ Future<void> _fonts() async {
   }
 }
 
+const styleBoundary = ValueKey('style boundary');
+
 Future<ThemeController> pumpStyle(
   WidgetTester tester,
   Brightness brightness, {
   bool selected = false,
   bool song = false,
 }) async {
-  await tester.runAsync(_fonts);
+  await tester.runAsync(loadStyleFonts);
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -87,27 +92,30 @@ Future<ThemeController> pumpStyle(
   await AppSettings.songColors.setItem(song);
   final key = GlobalKey<ThemeController>();
   await tester.pumpWidget(
-    Provider<MatrixState>.value(
-      value: _Matrix(),
-      child: ThemeBuilder(
-        key: key,
-        builder: (context, mode, color, variant, black, emoji, dracula) =>
-            MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: FluffyThemes.buildTheme(
-                context,
-                brightness,
-                color,
-                variant,
-                black,
-                emoji,
-                dracula,
+    RepaintBoundary(
+      key: styleBoundary,
+      child: Provider<MatrixState>.value(
+        value: _Matrix(),
+        child: ThemeBuilder(
+          key: key,
+          builder: (context, mode, color, variant, black, emoji, dracula) =>
+              MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: FluffyThemes.buildTheme(
+                  context,
+                  brightness,
+                  color,
+                  variant,
+                  black,
+                  emoji,
+                  dracula,
+                ),
+                locale: const Locale('en'),
+                localizationsDelegates: L10n.localizationsDelegates,
+                supportedLocales: L10n.supportedLocales,
+                home: _AndroidStyle(),
               ),
-              locale: const Locale('en'),
-              localizationsDelegates: L10n.localizationsDelegates,
-              supportedLocales: L10n.supportedLocales,
-              home: _AndroidStyle(),
-            ),
+        ),
       ),
     ),
   );
@@ -147,7 +155,50 @@ Future<void> _checkSegments(
   expect(selected, isNot(scheme.surfaceContainerHighest));
 }
 
+Future<TestGesture> holdColor(WidgetTester tester, String name) async {
+  final ball = find.byTooltip(name);
+  await tester.ensureVisible(ball);
+  await tester.pumpAndSettle();
+  final gesture = await tester.startGesture(tester.getCenter(ball));
+  await tester.pump(const Duration(milliseconds: 600));
+  await tester.pumpAndSettle();
+  expect(find.text(name), findsOneWidget);
+  return gesture;
+}
+
 void main() {
+  test('all color choices have distinct names', () {
+    final l10n = L10nEn();
+    final colors = [null, AppConfig.chatColor, ...Colors.primaries];
+    final names = colors.map((color) => colorName(l10n, color));
+    expect(names, everyElement(isNot(startsWith('#'))));
+    expect(names.toSet(), hasLength(colors.length));
+  });
+
+  for (final name in ['Teal', 'Dracula', 'Vextera purple']) {
+    testWidgets('long press centers the $name label', (tester) async {
+      await pumpStyle(tester, Brightness.dark);
+      final gesture = await holdColor(tester, name);
+      final center = tester.getCenter(find.byTooltip(name));
+      final label = find.text(name);
+      final textCenter = tester.getCenter(label);
+      if (name == 'Vextera purple') {
+        expect(textCenter.dy, closeTo(center.dy, 1));
+        final pill = tester.getRect(
+          find.ancestor(of: label, matching: find.byType(DecoratedBox)).first,
+        );
+        final screen = tester.getRect(find.byKey(styleBoundary));
+        expect(pill.left, greaterThanOrEqualTo(screen.left));
+        expect(pill.right, lessThanOrEqualTo(screen.right));
+      } else {
+        expect((textCenter - center).distance, lessThanOrEqualTo(1));
+      }
+      await gesture.up();
+      await tester.pump();
+      expect(label, findsOneWidget);
+    });
+  }
+
   for (final pureBlack in [false, true]) {
     testWidgets(
       'dark Dracula selects primaryContainer (pureBlack=$pureBlack)',
@@ -182,9 +233,22 @@ void main() {
     (tester) async {
       final controller = await pumpStyle(tester, Brightness.light);
       final circle = find.byTooltip('Dracula');
+      final grid = tester.widget<GridView>(find.byType(GridView));
+      final item = tester.widget<IndexedSemantics>(
+        find
+            .ancestor(of: circle, matching: find.byType(IndexedSemantics))
+            .first,
+      );
+      expect(item.index, grid.semanticChildCount! - 1);
+      final check = find.descendant(
+        of: circle,
+        matching: find.byIcon(Icons.check),
+      );
+      expect(check, findsNothing);
       await tester.tap(circle);
       await tester.pumpAndSettle();
       expect(controller.dracula, isTrue);
+      expect(check, findsOneWidget);
       expect(
         Theme.of(tester.element(circle)).colorScheme.primary,
         const Color(0xff644ac9),
@@ -211,6 +275,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(controller.dracula, isFalse);
+      expect(check, findsNothing);
       expect(tester.widget<ListTile>(palette).enabled, isTrue);
     },
   );

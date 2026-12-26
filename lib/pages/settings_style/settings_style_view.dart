@@ -12,7 +12,6 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat/events/message.dart';
 import 'package:extera_next/pages/chat/events/read_receipt_style.dart';
 import 'package:extera_next/pages/chat/events/state_message.dart';
-import 'package:extera_next/utils/color_value.dart';
 import 'package:extera_next/utils/dummy_timeline.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/widgets/app_bar_logo.dart';
@@ -24,6 +23,7 @@ import 'package:extera_next/widgets/segmented_button/segmented_button.dart';
 import 'package:extera_next/widgets/theme_builder.dart';
 import '../../config/app_config.dart';
 import '../../widgets/settings_switch_list_tile.dart';
+import 'color_label.dart';
 import 'dracula_circle.dart';
 import 'settings_style.dart';
 
@@ -138,8 +138,6 @@ class SettingsStyleView extends StatelessWidget {
                         if (systemColor == null) {
                           colors.remove(null);
                         }
-                        final draculaIndex =
-                            colors.indexOf(AppConfig.chatColor) + 1;
                         return GridView.builder(
                           shrinkWrap: true,
                           gridDelegate:
@@ -149,16 +147,14 @@ class SettingsStyleView extends StatelessWidget {
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: colors.length + 1,
                           itemBuilder: (context, i) {
-                            if (i == draculaIndex) {
+                            if (i == colors.length) {
                               return DraculaCircle(selected: dracula);
                             }
-                            final color = colors[i < draculaIndex ? i : i - 1];
+                            final color = colors[i];
                             return Padding(
                               padding: const EdgeInsets.all(12.0),
-                              child: Tooltip(
-                                message: color == null
-                                    ? L10n.of(context).systemTheme
-                                    : '#${color.hexValue.toRadixString(16).toUpperCase()}',
+                              child: ColorLabel(
+                                message: colorName(L10n.of(context), color),
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(
                                     colorPickerSize,

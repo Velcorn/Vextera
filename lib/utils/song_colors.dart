@@ -19,7 +19,7 @@ Future<SongSeed?> songSeedFromPixels(Int32List pixels) async {
           color: const Color(0xff808080),
           variant: DynamicSchemeVariant.monochrome,
         )
-      : (color: Color(argb), variant: DynamicSchemeVariant.content);
+      : (color: Color(argb), variant: DynamicSchemeVariant.tonalSpot);
 }
 
 Future<SongSeed?> _computeSongSeed(Int32List pixels) =>

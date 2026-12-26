@@ -5,10 +5,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'dracula_color_test.dart' show pumpStyle;
+import 'dracula_color_test.dart' show holdColor, pumpStyle, styleBoundary;
 
 void main() {
-  for (final name in ['dark', 'light', 'song']) {
+  for (final name in ['dark', 'light', 'song', 'label']) {
     testWidgets('capture $name base color', (tester) async {
       final song = name == 'song';
       final controller = await pumpStyle(
@@ -32,8 +32,10 @@ void main() {
           isTrue,
         );
       }
+      final gesture = name == 'label' ? await holdColor(tester, 'Teal') : null;
+      final filename = name == 'label' ? 'vextera_label' : 'base_color_$name';
       final boundary = tester.renderObject<RenderRepaintBoundary>(
-        find.byType(RepaintBoundary).first,
+        find.byKey(styleBoundary),
       );
       await tester.runAsync(() async {
         final image = await boundary.toImage();
@@ -41,9 +43,11 @@ void main() {
         image.dispose();
         await Directory('.plans/screens').create(recursive: true);
         await File(
-          '.plans/screens/base_color_$name.png',
+          '.plans/screens/$filename.png',
         ).writeAsBytes(data!.buffer.asUint8List());
       });
+      await gesture?.up();
+      await tester.pumpAndSettle();
     }, skip: !const bool.fromEnvironment('CAPTURE_COLORS'));
   }
 }
