@@ -22,7 +22,7 @@
     "searchFilterVoice": "Voice",
     "songColors": "Colors from current song",
     "@songColors": {},
-    "songColorsDesc": "Match the app colors to the cover of the current song. Without one, your chosen color is used.",
+    "songColorsDesc": "Match the app colors to the cover of the current song while it plays. Otherwise, your chosen color is used.",
     "@songColorsDesc": {},
     "songColorsNoAccess": "Notification access is off, so your normal colors are used",
     "@songColorsNoAccess": {},

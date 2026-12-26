@@ -148,17 +148,20 @@ class SongColorsChannel(private val context: Context, messenger: BinaryMessenger
     private fun update(playbackOnly: Boolean = false) {
         if (sink == null) return
         try {
-            val open = controllers.filter {
+            // Players can keep paused sessions open for hours.
+            val playing = controllers.filter {
                 when (it.playbackState?.state) {
-                    null, PlaybackState.STATE_NONE, PlaybackState.STATE_STOPPED, PlaybackState.STATE_ERROR -> false
-                    else -> true
+                    PlaybackState.STATE_PLAYING,
+                    PlaybackState.STATE_BUFFERING,
+                    PlaybackState.STATE_FAST_FORWARDING,
+                    PlaybackState.STATE_REWINDING,
+                    PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
+                    PlaybackState.STATE_SKIPPING_TO_NEXT,
+                    PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> true
+                    else -> false
                 }
             }
-            val session = open.firstOrNull {
-                val state = it.playbackState?.state
-                state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
-            } ?: open.firstOrNull { it.sessionToken == current }
-                ?: open.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PAUSED }
+            val session = playing.firstOrNull { it.sessionToken == current } ?: playing.firstOrNull()
             if (playbackOnly && sent && current == session?.sessionToken) return
             val metadata = session?.metadata
             val bitmap = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)

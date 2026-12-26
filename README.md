@@ -73,7 +73,7 @@ Vextera includes everything Extera has, plus these changes:
 - **Themes:** Choose Dracula as a base color and optionally enable Pure Black for AMOLED.
 - **Song colors:** colors from the cover of the current song on Android, with
   [Noxio](https://github.com/Velcorn/Noxio) or any other player that shares its
-  cover. Without a cover, the app returns to your chosen color.
+  cover. When the music is paused or has no cover, your chosen color returns.
   Off by default. Requires notification access.
 - **Branding:** Vextera name and logo, an optional minimal Android launcher icon, a line
   notification icon, a Vextera downloads folder, and in-app source and
