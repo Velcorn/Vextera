@@ -527,6 +527,10 @@ class _Database extends Fake implements DatabaseApi {
   Future<Uint8List?> getFile(Uri mxcUri) async => avatar;
 
   @override
+  Future<Event?> getEventById(String eventId, Room room) async =>
+      events.where((event) => event.eventId == eventId).firstOrNull;
+
+  @override
   Future<List<Event>> getEventList(
     Room room, {
     int start = 0,

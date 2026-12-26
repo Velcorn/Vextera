@@ -135,14 +135,13 @@ extension RoomStatusExtension on Room {
     final sender = client.userID;
     if (peer == null || sender == null) return false;
     final count = index.clamp(0, 30);
-    final events = await client.database.getEventList(
-      this,
-      start: index - count,
-      limit: count + 1,
-    );
-    final window = ids.getRange(index - count, index + 1).toSet();
+    // Per-ID reads see cached sync events before the transaction commits.
+    final events = await Future.wait([
+      for (final id in ids.getRange(index - count, index + 1))
+        client.database.getEventById(id, this),
+    ]);
     return readMessageIds(
-      events.where((event) => window.contains(event.eventId)),
+      events.whereType<Event>(),
       senderId: sender,
       receiptEventIds: receipts,
       peerId: peer,
