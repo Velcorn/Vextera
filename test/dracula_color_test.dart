@@ -98,17 +98,18 @@ Future<ThemeController> pumpStyle(
         value: _Matrix(),
         child: ThemeBuilder(
           key: key,
-          builder: (context, mode, color, variant, black, emoji, dracula) =>
+          builder: (ctx, mode, color, variant, black, emoji, dracula, song) =>
               MaterialApp(
                 debugShowCheckedModeBanner: false,
                 theme: FluffyThemes.buildTheme(
-                  context,
+                  ctx,
                   brightness,
                   color,
                   variant,
                   black,
                   emoji,
                   dracula,
+                  song,
                 ),
                 locale: const Locale('en'),
                 localizationsDelegates: L10n.localizationsDelegates,

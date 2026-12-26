@@ -17,6 +17,7 @@ class ThemeBuilder extends StatefulWidget {
     bool pureBlack,
     bool twemoji,
     bool dracula,
+    bool song,
   )
   builder;
 
@@ -201,6 +202,7 @@ class ThemeController extends State<ThemeBuilder> {
             pureBlack,
             twemoji,
             song == null && dracula,
+            song != null,
           ),
         ),
       ),

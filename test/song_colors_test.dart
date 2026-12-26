@@ -208,10 +208,12 @@ void main() {
       final key = GlobalKey<ThemeController>();
       SongSeed? shown;
       late bool showDracula;
+      late bool songActive;
       await tester.pumpWidget(
         ThemeBuilder(
           key: key,
-          builder: (context, mode, color, variant, black, emoji, dracula) {
+          builder: (ctx, mode, color, variant, black, emoji, dracula, song) {
+            songActive = song;
             showDracula = dracula;
             if (color != null) shown = (color: color, variant: variant);
             return const SizedBox();
@@ -222,6 +224,7 @@ void main() {
       final controller = key.currentState!;
       final original = (color: saved, variant: DynamicSchemeVariant.vibrant);
       expect(shown, original);
+      expect(songActive, isFalse);
       await controller.setDracula(true);
       await tester.pump();
       expect(showDracula, isTrue);
@@ -229,12 +232,14 @@ void main() {
       controller.songColors.seed.value = song;
       await tester.pump();
       expect(shown, song);
+      expect(songActive, isTrue);
       expect(controller.primaryColor, saved);
       expect(controller.variant, original.variant);
       expect(showDracula, isFalse);
       controller.songColors.seed.value = null;
       await tester.pump();
       expect(shown, original);
+      expect(songActive, isFalse);
       expect(showDracula, isTrue);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(AppSettings.songColors.key, true);

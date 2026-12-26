@@ -14,10 +14,12 @@ import 'package:extera_next/utils/song_colors.dart';
 import 'dracula_color_test.dart' show loadStyleFonts;
 
 const _covers = [
-  ('Neon', 0xff00e5ff, 0xffff00aa),
-  ('Dark', 0xff1a0f2e, 0xff5a1010),
-  ('Pastel', 0xfff4c2d7, 0xffbfe3e0),
-  ('Grey', 0xff202020, 0xffd0d0d0),
+  ('Red', 0xffe00000, 0xff202020),
+  ('Orange', 0xfff57c00, 0xff202020),
+  ('Yellow', 0xffffff00, 0xff101010),
+  ('Beige', 0xffd8c3a5, 0xffefe6d8),
+  ('Lime', 0xffaeea00, 0xff202020),
+  ('Blue', 0xff1565ff, 0xff101010),
 ];
 
 Future<SongSeed> _seed(int main, int second) async {
@@ -39,12 +41,21 @@ Widget _bubble(String text, Color background, Color foreground) {
   );
 }
 
-Widget _chat(BuildContext context, Brightness brightness, SongSeed seed) {
+Widget _chat(
+  BuildContext context,
+  Brightness brightness,
+  SongSeed seed, {
+  required bool song,
+}) {
   final theme = FluffyThemes.buildTheme(
     context,
     brightness,
     seed.color,
     seed.variant,
+    null,
+    null,
+    null,
+    song,
   );
   final scheme = theme.colorScheme;
   return Theme(
@@ -86,9 +97,6 @@ Widget _row(
   SongSeed seed,
 ) {
   final (name, main, second) = _covers[index];
-  final before = seed.variant == DynamicSchemeVariant.monochrome
-      ? seed
-      : (color: seed.color, variant: DynamicSchemeVariant.content);
   return Row(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -112,16 +120,16 @@ Widget _row(
           ],
         ),
       ),
-      Expanded(child: _chat(context, brightness, before)),
-      Expanded(child: _chat(context, brightness, seed)),
+      Expanded(child: _chat(context, brightness, seed, song: false)),
+      Expanded(child: _chat(context, brightness, seed, song: true)),
     ],
   );
 }
 
 void main() {
   for (final brightness in Brightness.values) {
-    testWidgets('capture calm song colors ${brightness.name}', (tester) async {
-      tester.view.physicalSize = const Size(888, 1008);
+    testWidgets('capture song color tuning ${brightness.name}', (tester) async {
+      tester.view.physicalSize = const Size(888, 1488);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({});
@@ -175,7 +183,7 @@ void main() {
         image.dispose();
         await Directory('.plans/screens').create(recursive: true);
         await File(
-          '.plans/screens/calm_song_colors_${brightness.name}.png',
+          '.plans/screens/song_color_tuning_${brightness.name}.png',
         ).writeAsBytes(data!.buffer.asUint8List());
       });
     }, skip: !const bool.fromEnvironment('CAPTURE_COLORS'));

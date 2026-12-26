@@ -1,10 +1,13 @@
 import 'package:flutter/services.dart';
 
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Hct;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/config/dracula_theme.dart';
 import 'package:extera_next/utils/font_fallback.dart';
+import 'package:extera_next/utils/song_color_scheme.dart';
 import 'app_config.dart';
 
 abstract class FluffyThemes {
@@ -37,15 +40,14 @@ abstract class FluffyThemes {
   static const Duration animationDuration = Duration(milliseconds: 300);
   static const Curve animationCurve = Curves.easeInOut;
 
-  static ThemeData buildTheme(
-    BuildContext context,
-    Brightness brightness, [
+  static ColorScheme buildColorScheme(
+    Brightness brightness, {
     Color? seed,
     DynamicSchemeVariant? variant,
     bool? pureBlack,
-    bool? twemoji,
     bool? dracula,
-  ]) {
+    bool? song,
+  }) {
     final extraDarkColors = (brightness == Brightness.dark && pureBlack == true)
         ? {
             'surface': const Color.fromARGB(255, 0, 0, 0),
@@ -61,6 +63,19 @@ abstract class FluffyThemes {
             'background': const Color.fromARGB(255, 0, 0, 0),
           }
         : {};
+
+    SongColorTuning? tuning;
+    if (song == true &&
+        dracula != true &&
+        seed != null &&
+        variant != DynamicSchemeVariant.monochrome) {
+      final hct = Hct.fromInt(seed.toARGB32());
+      final t = tuneSongColor(hct, brightness);
+      if (t.hue != hct.hue || t.chroma != 36 || t.lift != 0) {
+        tuning = t;
+        seed = t.seedColor(hct);
+      }
+    }
 
     final colorScheme = dracula == true
         ? draculaColorScheme(
@@ -81,6 +96,28 @@ abstract class FluffyThemes {
             surfaceTint: extraDarkColors['surfaceTint'],
             dynamicSchemeVariant: variant ?? DynamicSchemeVariant.tonalSpot,
           );
+
+    return tuning?.applyTo(colorScheme) ?? colorScheme;
+  }
+
+  static ThemeData buildTheme(
+    BuildContext context,
+    Brightness brightness, [
+    Color? seed,
+    DynamicSchemeVariant? variant,
+    bool? pureBlack,
+    bool? twemoji,
+    bool? dracula,
+    bool? song,
+  ]) {
+    final colorScheme = buildColorScheme(
+      brightness,
+      seed: seed,
+      variant: variant,
+      pureBlack: pureBlack,
+      dracula: dracula,
+      song: song,
+    );
 
     final dividerColor = brightness == Brightness.dark
         ? colorScheme.surfaceContainerHighest
