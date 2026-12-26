@@ -87,9 +87,14 @@ AppImages use the host's libmpv at runtime. For local builds, install `mpv` and
 
 The branding is applied at build time by `scripts/vextera/rebrand.sh`.
 It sets the app id, name and icons, renames
-the app in all translations (invites still point to upstream Extera) and points
+the app in all translations including invites and points
 the source, changelog, issues and update check links to this repo. Run it before building locally.
 The [Vextera privacy notice](VEXTERA_PRIVACY.md) is linked in branded builds.
+
+The Android activity names stay under `xyz.extera.next` to preserve launcher icons
+and notification access across updates. Extera names in Matrix data and the downloads
+folder keep existing data accessible. Upstream credits, SDK references and links to
+Extera services still identify their original providers.
 
 ## Patches for dependencies
 

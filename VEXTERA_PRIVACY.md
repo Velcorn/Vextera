@@ -66,7 +66,7 @@ Vextera registers the UnifiedPush endpoint with your Matrix homeserver as the
 push key. When the distributor's endpoint advertises a Matrix gateway,
 Vextera configures the homeserver to use that gateway. Otherwise it uses
 `https://matrix.gateway.unifiedpush.org/_matrix/push/v1/notify`. The app uses
-the upstream Matrix pusher ID prefix `xyz.extera.next` with a Matrix device ID
+the Matrix pusher ID prefix `de.devfin.vextera` with a Matrix device ID
 suffix. The Android package ID is `de.devfin.vextera`.
 
 The default Matrix push format is `event_id_only`. It requests event and room

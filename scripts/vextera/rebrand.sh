@@ -22,6 +22,19 @@ replace() {
   FROM="$from" TO="$to" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "$file"
 }
 
+replace_tree() {
+  local from="$1" to="$2"
+  shift 2
+  local files=()
+  mapfile -d '' -t files < <(grep -rlZF --include='*.dart' --include='*.kt' "$from" "$@")
+  if (( ${#files[@]} )); then
+    FROM="$from" TO="$to" perl -pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/g' "${files[@]}"
+  elif ! grep -rqF --include='*.dart' --include='*.kt' "$to" "$@"; then
+    echo "rebrand: '$from' not found in $* (upstream changed?)" >&2
+    exit 1
+  fi
+}
+
 replace android/app/build.gradle.kts \
   'applicationId = "xyz.extera.next"' "applicationId = \"$APP_ID\""
 replace android/app/src/main/AndroidManifest.xml \
@@ -35,6 +48,47 @@ replace linux/my_application.cc '"Extera Next"' "\"$APP_NAME\""
 
 REPO_URL="https://github.com/Velcorn/Vextera"
 cfg=lib/config/app_config.dart
+settings=lib/config/app_settings.dart
+manifest=android/app/src/main/AndroidManifest.xml
+# OIDC servers require a native redirect scheme based on the reverse DNS
+# of client_uri, which is on github.com.
+sso=com.github.velcorn.vextera.auth
+replace "$cfg" "'xyz.extera.auth'" "'$sso'"
+replace "$cfg" "'xyz.extera.next'" "'$APP_ID'"
+replace "$cfg" "'xyz.extera.next://chat/'" "'$APP_ID://chat/'"
+replace "$cfg" "'exteranext_push'" "'vextera_push'"
+replace "$cfg" "website = 'https://extera.xyz'" "website = '$REPO_URL'"
+replace "$cfg" "_defaultHomeserver = 'extera.xyz'" "_defaultHomeserver = 'matrix.org'"
+replace "$manifest" 'xyz.extera.auth' "$sso"
+replace "$manifest" 'xyz.extera.next://' "$APP_ID://"
+replace "$manifest" 'android:scheme="xyz.extera.next"' "android:scheme=\"$APP_ID\""
+for file in "$manifest" lib/utils/foreground_task_manager.dart; do
+  replace "$file" 'xyz.extera.next.NOTIFICATION_ICON' "$APP_ID.NOTIFICATION_ICON"
+done
+
+# Keep the Kotlin package and namespace xyz.extera.next. Renaming activities
+# would lose home screen icons, the selected launcher icon and notification access.
+replace_tree 'xyz.extera.next/' "$APP_ID/" lib test android/app/src/main/kotlin
+for prefix in xyz.extera.next xyz.extera; do
+  replace_tree "'$prefix." "'$APP_ID." "$settings" lib/widgets/theme_builder.dart test
+done
+replace "$settings" "default_hs', 'extera.xyz'" "default_hs', 'matrix.org'"
+replace lib/pages/chat/chat.dart 'Extera (Next) Redacted Event Recover' "$APP_NAME Redacted Event Recover"
+replace lib/utils/client_manager.dart "appName: 'Extera'" "appName: '$APP_NAME'"
+replace lib/utils/client_manager.dart "appUserModelId: 'im.extera.app'" "appUserModelId: '$APP_ID'"
+replace linux/my_application.cc '"EXTERA_HIDE_TITLEBAR"' '"VEXTERA_HIDE_TITLEBAR"'
+replace config.json '"application_name": "Extera"' '"application_name": "Vextera"'
+replace config.json '"default_homeserver": "extera.xyz"' '"default_homeserver": "matrix.org"'
+
+replace pubspec.yaml 'name: extera_next' "name: $BINARY_NAME"
+dart_dirs=(lib test)
+if [[ -d integration_test ]]; then dart_dirs+=(integration_test); fi
+replace_tree 'package:extera_next/' "package:$BINARY_NAME/" "${dart_dirs[@]}"
+replace_tree ExteraDrawer VexteraDrawer "${dart_dirs[@]}"
+captcha=lib/pages/register/stages/recaptcha_stage.dart
+replace "$captcha" "'extera-style'" "'vextera-style'"
+replace "$captcha" __exteraRecaptchaInstalled __vexteraRecaptchaInstalled
+
 replace "$cfg" "_applicationName = 'Extera'" "_applicationName = '$APP_NAME'"
 replace "$cfg" \
   "'https://source.extera.xyz/api/v1/repos/Extera/Extera/releases'" \
@@ -43,7 +97,7 @@ replace "$cfg" "downloadUpdateUrl = 'https://extera.xyz/'" \
   "downloadUpdateUrl = '$REPO_URL/releases/latest'"
 replace "$cfg" "'https://source.extera.xyz/Extera/Extera/src/branch/main/PRIVACY.md'" \
   "'$REPO_URL/blob/dev/VEXTERA_PRIVACY.md'"
-replace lib/config/app_settings.dart \
+replace "$settings" \
   "'https://source.extera.xyz/Extera/Extera/blob/main/PRIVACY.md'" \
   "'$REPO_URL/blob/dev/VEXTERA_PRIVACY.md'"
 replace "$cfg" "sourceCodeUrl = 'https://source.extera.xyz/Extera/Extera'" \
@@ -53,22 +107,28 @@ replace "$cfg" "'https://source.extera.xyz/Extera/Extera/src/branch/main/CHANGEL
   "'$REPO_URL/releases'"
 replace "$cfg" "host: 'source.extera.xyz'" "host: 'github.com'"
 replace "$cfg" "path: '/Extera/Extera/issues'" "path: '/Velcorn/Vextera/issues'"
-replace lib/config/app_settings.dart \
-  "applicationName<String>('xyz.extera.app_name', 'Extera')" \
-  "applicationName<String>('xyz.extera.app_name', '$APP_NAME')"
-replace lib/config/app_settings.dart \
+replace "$settings" \
+  "applicationName<String>('$APP_ID.app_name', 'Extera')" \
+  "applicationName<String>('$APP_ID.app_name', '$APP_NAME')"
+replace "$settings" \
   "'https://extera.xyz/logo.svg'" \
   "'$REPO_URL/raw/refs/heads/dev/branding/linux/de.devfin.vextera.png'"
-replace lib/config/app_settings.dart \
-  "website<String>('xyz.extera.website', 'https://extera.xyz')" \
-  "website<String>('xyz.extera.website', '$REPO_URL')"
-replace lib/config/app_settings.dart \
+replace "$settings" \
+  "website<String>('$APP_ID.website', 'https://extera.xyz')" \
+  "website<String>('$APP_ID.website', '$REPO_URL')"
+replace "$settings" \
   "'https://source.extera.xyz/Extera/Extera/blob/main/README.md'" \
   "'$REPO_URL/blob/dev/README.md'"
 replace lib/pages/bootstrap/view_model/bootstrap_view_model.dart \
   "fileName: 'Extera-Recovery-Key-" "fileName: '$APP_NAME-Recovery-Key-"
-# app name in all translations; invites still point to upstream Extera
-perl -pi -e 's/\bExtera\b/Vextera/g unless /"inviteText"/' assets/l10n/*.arb
+# Rename the app and point all invite translations at the latest release.
+INVITE="$REPO_URL/releases/latest" perl -pi -e '
+  s/\bExtera\b/Vextera/g;
+  if (/"inviteText"/) {
+    s{(?:https?://)?extera\.xyz(?:/\?utm_medium=invite)?|FulufyChat\.im}{$ENV{INVITE}}g;
+    s/Extera|பஞ்சுபோன்றதாக|فلافی‌چت/Vextera/g;
+  }
+' assets/l10n/*.arb
 
 cp branding/logo.png assets/logo.png
 cp branding/logo.png assets/info-logo.png

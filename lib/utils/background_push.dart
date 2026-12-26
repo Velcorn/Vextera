@@ -96,6 +96,23 @@ class BackgroundPush {
     );
   }
 
+  Future<void> _removeLegacyChannel() async {
+    const oldChannel = 'exteranext_push';
+    const removed = 'removed_exteranext_push';
+    if (AppConfig.pushNotificationsChannelId == oldChannel ||
+        AppSettings.store.getBool(removed) == true) {
+      return;
+    }
+    try {
+      await AndroidFlutterLocalNotificationsPlugin().deleteNotificationChannel(
+        channelId: oldChannel,
+      );
+      await AppSettings.store.setBool(removed, true);
+    } catch (e, s) {
+      Logs().w('Could not remove legacy notification channel', e, s);
+    }
+  }
+
   void _init() async {
     //<GOOGLE_SERVICES>firebaseEnabled = true;
     try {
@@ -134,6 +151,7 @@ class BackgroundPush {
         });
       }
       await initialiseLocalNotifications();
+      if (PlatformInfos.isAndroid) await _removeLegacyChannel();
       Logs().v('Flutter Local Notifications initialized');
       //<GOOGLE_SERVICES>firebase.setListeners(
       //<GOOGLE_SERVICES>  onMessage: (message) => PushHelper.pushHelper(

@@ -7,9 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:matrix/matrix_api_lite/utils/logs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:extera_next/utils/migrate_setting_keys.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 
 abstract class SettingKeys {
+  static const prefix = 'xyz.extera.';
   static const String appLockKey = 'chat.fluffy.app_lock';
 }
 
@@ -84,7 +86,7 @@ enum AppSettings<T> {
   applicationName<String>('xyz.extera.app_name', 'Extera'),
   logoUrl<String>('xyz.extera.logo_url', 'https://extera.xyz/logo.svg'),
   privacyPolicy<String>(
-    'xyz.extera.tos',
+    'xyz.extera.privacy_policy',
     'https://source.extera.xyz/Extera/Extera/blob/main/PRIVACY.md',
   ),
   tos<String>(
@@ -210,7 +212,9 @@ enum AppSettings<T> {
   static Future<SharedPreferences> init({bool loadWebConfigFile = true}) async {
     if (AppSettings._store != null) return AppSettings.store;
 
-    final store = AppSettings._store = await SharedPreferences.getInstance();
+    final store = await SharedPreferences.getInstance();
+    await migrateSettingKeys(store, SettingKeys.prefix);
+    AppSettings._store = store;
 
     // Migrate wrong datatype for fontSizeFactor
     final fontSizeFactorString = Result(
