@@ -14,6 +14,16 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// window_manager disconnects Flutter's own close handler, so GTK would destroy
+// the window under the running engine. With Impeller that ends in a segfault in
+// the NVIDIA driver at exit. Quit the application instead, the way Flutter's
+// quit_application() in fl_platform_handler.cc does.
+static gboolean window_delete_event_cb(GtkWidget* window, GdkEvent* event, gpointer user_data) {
+  gtk_window_set_application(GTK_WINDOW(window), nullptr);
+  g_application_quit(G_APPLICATION(user_data));
+  return TRUE;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -78,6 +88,9 @@ static void my_application_activate(GApplication* application) {
 
   gtk_widget_show(GTK_WIDGET(window));
   gtk_widget_show(GTK_WIDGET(view));
+  // Connected last: plugins can still prevent closing, and Flutter's handler
+  // runs first where it is still connected.
+  g_signal_connect(window, "delete-event", G_CALLBACK(window_delete_event_cb), application);
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
