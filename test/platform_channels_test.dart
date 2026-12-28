@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:extera_next/utils/font_fallback.dart';
 import 'package:extera_next/utils/launcher_icon.dart';
 import 'package:extera_next/utils/song_colors.dart';
+import 'package:extera_next/widgets/fluffy_chat_app.dart';
 
 void main() {
   final messenger =
@@ -62,6 +64,22 @@ void main() {
     expect(await SongColors.hasAccess(), isTrue);
     await SongColors.openAccessSettings();
     expect(calls, ['hasAccess', 'openAccessSettings']);
+  });
+  test('system font is only requested on android', () async {
+    const channel = MethodChannel('android_system_font');
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    SharedPreferences.setMockInitialValues({});
+    final app = FluffyChatApp(
+      clients: const [],
+      store: await SharedPreferences.getInstance(),
+    );
+    await (app.createState() as dynamic).initPlatformState();
+    expect(calls, isEmpty);
   });
   test('font fallbacks preserve priority and skip empty entries', () {
     expect(FontFallback.of(''), isEmpty);

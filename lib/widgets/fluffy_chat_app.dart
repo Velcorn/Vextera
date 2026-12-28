@@ -18,6 +18,7 @@ import 'package:extera_next/widgets/background_audio_player.dart';
 import 'package:extera_next/widgets/theme_builder.dart';
 import '../config/app_config.dart';
 import '../utils/custom_scroll_behaviour.dart';
+import '../utils/platform_infos.dart';
 import 'matrix.dart';
 
 class FluffyChatApp extends StatefulWidget {
@@ -75,6 +76,7 @@ class _FluffyChatAppState extends State<FluffyChatApp> {
 
   // Platform messages are asynchronous, so we initialize in an async method.
   Future<void> initPlatformState() async {
+    if (!PlatformInfos.isAndroid) return;
     String fontFilePath;
     // Platform messages may fail, so we use a try/catch PlatformException.
     // We also handle the message potentially returning null.
