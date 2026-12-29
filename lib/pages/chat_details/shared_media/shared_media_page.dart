@@ -56,13 +56,19 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview>
 
   late final _index = SharedMediaIndex(widget.room);
   late final _tabs = TabController(length: 4, vsync: this);
-  final _scroll = List.generate(4, (_) => ScrollController());
+  // A switched-to TabBarView page mounts only during the transition, after
+  // the tab-change frame has already run, so an attach schedules the fill.
+  late final _scroll = List.generate(
+    4,
+    (_) => ScrollController(onAttach: (_) => _scheduleFill()),
+  );
   SharedMediaResults? _results;
   int _activeTab = 0;
   int _emptyPages = 0;
   bool _loading = false;
   bool _caughtUp = false;
   bool _loadFailed = false;
+  bool _fillScheduled = false;
 
   bool get _canAutoLoad =>
       _caughtUp && !_loading && !_loadFailed && !_index.reachedStart;
@@ -96,10 +102,21 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview>
     if (_activeTab == _tabs.index) return;
     _activeTab = _tabs.index;
     _emptyPages = 0;
-    WidgetsBinding.instance.addPostFrameCallback(_fillViewport);
+    _scheduleFill();
   }
 
-  void _fillViewport(Duration _) {
+  /// Keeps at most one pending fill, so repeated attaches, tab changes and
+  /// finished loads can not accumulate post-frame callbacks.
+  void _scheduleFill() {
+    if (_fillScheduled) return;
+    _fillScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fillScheduled = false;
+      _fillViewport();
+    });
+  }
+
+  void _fillViewport() {
     if (!mounted || !_canAutoLoad || _emptyPages >= _maxEmptyPages) return;
     final controller = _scroll[_activeTab];
     if (controller.hasClients && controller.position.extentAfter == 0) {
@@ -162,7 +179,7 @@ class _SharedMediaOverviewState extends State<_SharedMediaOverview>
           }
           _loading = false;
         });
-        WidgetsBinding.instance.addPostFrameCallback(_fillViewport);
+        _scheduleFill();
       }
     }
   }

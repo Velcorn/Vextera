@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -518,6 +519,40 @@ void main() {
       await tester.pumpAndSettle();
       await _saveScreenshot(tester, 'vextera-input-switcher-expanded.png');
     }
+    await _flushMarquee(tester);
+  });
+
+  testWidgets('own activity orders the sheet and hides inactive rooms', (
+    tester,
+  ) async {
+    await AppSettings.quickSwitcherOwnActivityOnly.setItem(true);
+    addTearDown(
+      () => AppSettings.quickSwitcherOwnActivityOnly.setItem(false),
+    );
+    final matrix = await _pumpChat(tester);
+    final client = matrix.chatListClients.first;
+    final other = matrix.chatListClients.last;
+    int ms(int hour) =>
+        DateTime.utc(2026, 12, 13, hour).millisecondsSinceEpoch;
+    final bob = client.rooms.singleWhere((room) => room.name == 'Bob');
+    final studio = client.rooms
+        .singleWhere((room) => room.name == 'Design Studio');
+    final sofia = other.rooms
+        .singleWhere((room) => room.name == 'Sofia Klein');
+    await AppSettings.store.setString(
+      'own_room_activity_${Uri.encodeComponent('@tester:example.org')}',
+      jsonEncode({bob.id: ms(20), studio.id: ms(19), sofia.id: ms(17)}),
+    );
+
+    await _openSwitcher(tester);
+    expect(
+      tester
+          .widgetList<Avatar>(find.byType(Avatar))
+          .map((avatar) => avatar.name),
+      ['Bob', 'Design Studio', 'Sofia Klein'],
+    );
+    expect(find.text('Luis'), findsNothing);
+    expect(find.text('Eva'), findsNothing);
     await _flushMarquee(tester);
   });
 }

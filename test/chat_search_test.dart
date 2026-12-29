@@ -252,4 +252,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(room.calls, 11);
   });
+  testWidgets('submitting an exact member applies the from filter', (
+    tester,
+  ) async {
+    final room = await _pump(tester);
+    await tester.enterText(find.byType(TextField), 'from:anna');
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('from: Anna'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+    expect(room.calls, 10);
+  });
+  testWidgets('submitting a date token applies the on filter', (tester) async {
+    final room = await _pump(tester);
+    await tester.enterText(find.byType(TextField), 'on:2026-05-01');
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('on: 2026-05-01'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+    expect(room.calls, 10);
+  });
+  testWidgets('from sheet checkboxes toggle the sender chip', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.widgetWithText(ActionChip, 'From'));
+    await tester.pumpAndSettle();
+    // Result tiles behind the sheet also show the member name.
+    final checkbox = find
+        .descendant(of: find.byType(CheckboxListTile), matching: find.text('Anna'))
+        .first;
+    await tester.tap(checkbox);
+    await tester.pumpAndSettle();
+    expect(find.text('from: Anna'), findsOneWidget);
+    await tester.tap(checkbox);
+    await tester.pumpAndSettle();
+    expect(find.text('from: Anna'), findsNothing);
+    await tester.tapAt(const Offset(10, 100));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsNothing);
+  });
 }

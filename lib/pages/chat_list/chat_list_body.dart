@@ -316,7 +316,7 @@ class PublicRoomsHorizontalList extends StatelessWidget {
     required this.client,
   });
 
-  final List<PublicRoomsChunk>? publicRooms;
+  final List<PublishedRoomsChunk>? publicRooms;
   final Client client;
 
   @override
