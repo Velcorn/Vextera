@@ -79,7 +79,7 @@ class _Room extends Fake implements Room {
   @override
   final int notificationCount;
   @override
-  final PushRuleState pushRuleState;
+  PushRuleState pushRuleState;
 
   @override
   String get id => '!${name.split(' ').first.toLowerCase()}:example.org';
@@ -170,7 +170,6 @@ Future<_Matrix> _pumpChat(
     9,
     isDirectChat: false,
     hasNewMessages: true,
-    pushRuleState: PushRuleState.mentionsOnly,
   );
 
   final router = GoRouter(
@@ -351,7 +350,7 @@ void main() {
         .widgetList<UnreadBubble>(find.byType(UnreadBubble))
         .toList();
     expect(badges[0].backgroundColor, colors.error);
-    expect(badges[2].backgroundColor, colors.outline);
+    expect(badges[2].backgroundColor, colors.error);
 
     await tester.tapAt(const Offset(200, 300));
     await tester.pumpAndSettle();
@@ -522,37 +521,91 @@ void main() {
     await _flushMarquee(tester);
   });
 
-  testWidgets('own activity orders the sheet and hides inactive rooms', (
+  testWidgets('recent chats skip muted unread rooms until unmuted', (
     tester,
   ) async {
-    await AppSettings.quickSwitcherOwnActivityOnly.setItem(true);
-    addTearDown(
-      () => AppSettings.quickSwitcherOwnActivityOnly.setItem(false),
-    );
     final matrix = await _pumpChat(tester);
-    final client = matrix.chatListClients.first;
-    final other = matrix.chatListClients.last;
-    int ms(int hour) =>
-        DateTime.utc(2026, 12, 13, hour).millisecondsSinceEpoch;
-    final bob = client.rooms.singleWhere((room) => room.name == 'Bob');
-    final studio = client.rooms
-        .singleWhere((room) => room.name == 'Design Studio');
-    final sofia = other.rooms
-        .singleWhere((room) => room.name == 'Sofia Klein');
-    await AppSettings.store.setString(
-      'own_room_activity_${Uri.encodeComponent('@tester:example.org')}',
-      jsonEncode({bob.id: ms(20), studio.id: ms(19), sofia.id: ms(17)}),
+    final studio =
+        matrix.client.rooms.singleWhere((room) => room.name == 'Design Studio')
+            as _Room;
+    studio.pushRuleState = PushRuleState.mentionsOnly;
+    _Room(
+      studio.client,
+      'Silent',
+      15,
+      notificationCount: 5,
+      pushRuleState: PushRuleState.dontNotify,
     );
 
     await _openSwitcher(tester);
-    expect(
-      tester
-          .widgetList<Avatar>(find.byType(Avatar))
-          .map((avatar) => avatar.name),
-      ['Bob', 'Design Studio', 'Sofia Klein'],
-    );
-    expect(find.text('Luis'), findsNothing);
-    expect(find.text('Eva'), findsNothing);
+    expect(find.text('Design Studio'), findsNothing);
+    expect(find.text('Silent'), findsNothing);
+    expect(tester.widgetList<Avatar>(find.byType(Avatar)).map((a) => a.name), [
+      'Sofia Klein',
+      'Family Group Chat Weekend',
+      'Bob',
+      'Dr. Maximilian Mustermann',
+    ]);
+    await tester.tapAt(const Offset(200, 300));
+    await tester.pumpAndSettle();
+    studio.pushRuleState = PushRuleState.notify;
+    await _openSwitcher(tester);
+    expect(find.text('Design Studio'), findsOneWidget);
     await _flushMarquee(tester);
   });
+
+  testWidgets(
+    'own activity orders the sheet and hides inactive and muted rooms',
+    (tester) async {
+      await AppSettings.quickSwitcherOwnActivityOnly.setItem(true);
+      addTearDown(
+        () => AppSettings.quickSwitcherOwnActivityOnly.setItem(false),
+      );
+      final matrix = await _pumpChat(tester);
+      final client = matrix.chatListClients.first as _Client;
+      final other = matrix.chatListClients.last as _Client;
+      int ms(int hour) =>
+          DateTime.utc(2026, 12, 13, hour).millisecondsSinceEpoch;
+      final bob = client.rooms.singleWhere((room) => room.name == 'Bob');
+      final studio = client.rooms.singleWhere(
+        (room) => room.name == 'Design Studio',
+      );
+      final sofia = other.rooms.singleWhere(
+        (room) => room.name == 'Sofia Klein',
+      );
+      final muted = _Room(
+        other,
+        'Muted',
+        15,
+        pushRuleState: PushRuleState.mentionsOnly,
+      );
+      final silent = _Room(
+        client,
+        'Silent',
+        16,
+        pushRuleState: PushRuleState.dontNotify,
+      );
+      await AppSettings.store.setString(
+        'own_room_activity_${Uri.encodeComponent('@tester:example.org')}',
+        jsonEncode({
+          silent.id: ms(22),
+          muted.id: ms(21),
+          bob.id: ms(20),
+          studio.id: ms(19),
+          sofia.id: ms(17),
+        }),
+      );
+
+      await _openSwitcher(tester);
+      expect(
+        tester
+            .widgetList<Avatar>(find.byType(Avatar))
+            .map((avatar) => avatar.name),
+        ['Bob', 'Design Studio', 'Sofia Klein'],
+      );
+      expect(find.text('Luis'), findsNothing);
+      expect(find.text('Eva'), findsNothing);
+      await _flushMarquee(tester);
+    },
+  );
 }

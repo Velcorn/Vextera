@@ -26,6 +26,7 @@ bool _isRecentRoom(Room room) =>
     room.membership == Membership.join &&
     !room.isSpace &&
     !room.isLowPriority &&
+    room.pushRuleState == PushRuleState.notify &&
     filterSoftIgnoredRooms(room);
 
 List<Room> _recentByOwnActivity(MatrixState matrix, List<Room> rooms) {
