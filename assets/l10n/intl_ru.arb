@@ -2045,6 +2045,14 @@
     "@sendAsText": {
         "type": "String"
     },
+    "sendAsVoiceMessage": "Отправить как голосовое сообщение",
+    "@sendAsVoiceMessage": {
+        "type": "String"
+    },
+    "sendAsVoiceMessageHint": "Аудиофайлы Ogg Opus по умолчанию отправляются как голосовые сообщения",
+    "@sendAsVoiceMessageHint": {
+        "type": "String"
+    },
     "sendAudio": "Отправить аудио",
     "@sendAudio": {
         "type": "String",

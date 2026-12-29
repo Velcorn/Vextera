@@ -43,6 +43,10 @@ class _Room extends Fake implements Room {
   @override
   final _Client client = _Client();
   final sent = <String>[];
+  final sentExtraContent = <Map<String, dynamic>?>[];
+  final sentMessageTypes = <String>[];
+  final sentMimeTypes = <String?>[];
+  Object? Function()? onSendFileEvent;
 
   @override
   Future<String?> sendFileEvent(
@@ -58,6 +62,11 @@ class _Room extends Fake implements Room {
     bool displayPendingEvent = true,
   }) async {
     sent.add(file.name);
+    sentExtraContent.add(extraContent);
+    sentMessageTypes.add(file.msgType);
+    sentMimeTypes.add(file.mimeType);
+    final error = onSendFileEvent?.call();
+    if (error != null) throw error;
     return null;
   }
 }
@@ -79,6 +88,39 @@ class _State extends SendFileDialogState {
 
 XFile _file(String name) =>
     XFile.fromData(Uint8List(123), path: name, name: name);
+
+List<int> _opusHead({int channels = 1}) => [
+  ...'OpusHead'.codeUnits,
+  1, // version
+  channels,
+  56, 1, // pre-skip
+  128, 187, 0, 0, // 48 kHz input sample rate
+  0, 0, // output gain
+  0, // channel mapping family
+];
+
+Uint8List _oggPage(int flags, List<int> body) => Uint8List.fromList([
+  ...'OggS'.codeUnits,
+  0,
+  flags,
+  ...List.filled(20, 0),
+  1,
+  body.length,
+  ...body,
+]);
+
+Uint8List _oggOpusRecording({int channels = 1}) => Uint8List.fromList([
+  ..._oggPage(2, _opusHead(channels: channels)),
+  ..._oggPage(0, [...'OpusTags'.codeUnits, ...List.filled(8, 0)]),
+  ..._oggPage(4, [0xf8, ...List.filled(40, 0)]),
+]);
+
+XFile _audio(String name, Uint8List bytes) =>
+    XFile.fromData(bytes, path: name, name: name);
+
+final _mp3 = Uint8List.fromList([0xff, 0xfb, ...List.filled(400, 0)]);
+
+const _voiceContent = <String, dynamic>{'org.matrix.msc3245.voice': {}};
 
 Future<void> _open(
   WidgetTester tester,
@@ -218,5 +260,163 @@ void main() {
     expect(find.byType(DialogTextField), findsNothing);
     expect(find.text('Compress'), findsOneWidget);
     expect(find.byTooltip('Remove'), findsNWidgets(2));
+  });
+
+  for (final (
+        name: name,
+        files: files,
+        toggle: toggle,
+        msgTypes: msgTypes,
+        mimeTypes: mimeTypes,
+        extraContent: extraContent,
+      )
+      in [
+        (
+          name: 'ogg opus recordings default the voice toggle on',
+          files: [_audio('voice.ogg', _oggOpusRecording())],
+          toggle: true,
+          msgTypes: ['m.audio'],
+          mimeTypes: ['audio/ogg'],
+          extraContent: [_voiceContent],
+        ),
+        (
+          name: 'opus files without a platform mime type still send as voice',
+          files: [_audio('note.opus', _oggOpusRecording())],
+          toggle: true,
+          msgTypes: ['m.audio'],
+          mimeTypes: ['audio/ogg'],
+          extraContent: [_voiceContent],
+        ),
+        (
+          name: 'stereo Ogg Opus recordings default the voice toggle on',
+          files: [_audio('stereo.ogg', _oggOpusRecording(channels: 2))],
+          toggle: true,
+          msgTypes: ['m.audio'],
+          mimeTypes: ['audio/ogg'],
+          extraContent: [_voiceContent],
+        ),
+        (
+          name: 'other audio defaults the toggle off and sends plain audio',
+          files: [_audio('music.mp3', _mp3)],
+          toggle: false,
+          msgTypes: ['m.audio'],
+          mimeTypes: ['audio/mpeg'],
+          extraContent: [<String, dynamic>{}],
+        ),
+        (
+          name: 'mixed audio attachments default the toggle off',
+          files: [
+            _audio('voice.ogg', _oggOpusRecording()),
+            _audio('music.mp3', _mp3),
+          ],
+          toggle: false,
+          msgTypes: ['m.audio', 'm.audio'],
+          mimeTypes: ['audio/ogg', 'audio/mpeg'],
+          extraContent: [<String, dynamic>{}, <String, dynamic>{}],
+        ),
+        (
+          name: 'all-Ogg-Opus selections default the toggle on',
+          files: [
+            _audio('voice.ogg', _oggOpusRecording()),
+            _audio('voice2.ogg', _oggOpusRecording()),
+          ],
+          toggle: true,
+          msgTypes: ['m.audio', 'm.audio'],
+          mimeTypes: ['audio/ogg', 'audio/ogg'],
+          extraContent: [_voiceContent, _voiceContent],
+        ),
+        (
+          name: 'the voice flag applies to audio attachments only',
+          files: [_audio('voice.ogg', _oggOpusRecording()), _file('doc.pdf')],
+          toggle: true,
+          msgTypes: ['m.audio', 'm.file'],
+          mimeTypes: ['audio/ogg', 'application/pdf'],
+          extraContent: [_voiceContent, <String, dynamic>{}],
+        ),
+      ]) {
+    testWidgets(name, (tester) async {
+      final room = _Room();
+      await _open(tester, files, room: room);
+      room.client.config.complete(MediaConfig());
+      expect(tester.widget<Switch>(find.byType(Switch)).value, toggle);
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(room.sentMessageTypes, msgTypes);
+      expect(room.sentMimeTypes, mimeTypes);
+      expect(room.sentExtraContent, extraContent);
+    });
+  }
+
+  testWidgets('non-audio attachments show no toggle and send normally', (
+    tester,
+  ) async {
+    final room = _Room();
+    await _open(tester, [_file('doc.pdf')], room: room);
+    room.client.config.complete(MediaConfig());
+    expect(find.byType(Switch), findsNothing);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(room.sentMessageTypes, ['m.file']);
+    expect(room.sentMimeTypes, ['application/pdf']);
+    expect(room.sentExtraContent.single, isEmpty);
+  });
+
+  testWidgets('opting out sends a recording without the voice flag', (
+    tester,
+  ) async {
+    final room = _Room();
+    await _open(tester, [_audio('voice.ogg', _oggOpusRecording())], room: room);
+    room.client.config.complete(MediaConfig());
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(room.sentMessageTypes, ['m.audio']);
+    expect(room.sentExtraContent.single, isEmpty);
+  });
+
+  testWidgets('opting in sends other audio as a voice message', (tester) async {
+    final room = _Room();
+    await _open(tester, [_audio('music.mp3', _mp3)], room: room);
+    room.client.config.complete(MediaConfig());
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(room.sentExtraContent.single, _voiceContent);
+  });
+
+  testWidgets('gallery sends hide the voice toggle', (tester) async {
+    await _open(tester, [
+      _audio('voice.ogg', _oggOpusRecording()),
+      _audio('voice2.ogg', _oggOpusRecording()),
+    ], galleries: true);
+    expect(find.byType(Switch), findsNothing);
+  });
+
+  testWidgets('rate limited sends retry with the same voice content', (
+    tester,
+  ) async {
+    final room = _Room();
+    var calls = 0;
+    room.onSendFileEvent = () => calls++ == 0
+        ? MatrixException.fromJson({
+            'errcode': 'M_LIMIT_EXCEEDED',
+            'retry_after_ms': 0,
+          })
+        : null;
+    await _open(tester, [_audio('voice.ogg', _oggOpusRecording())], room: room);
+    room.client.config.complete(MediaConfig());
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    for (var i = 0; i < 15; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+    expect(room.sent, hasLength(2));
+    expect(room.sentMessageTypes, everyElement('m.audio'));
+    expect(room.sentExtraContent, everyElement(_voiceContent));
   });
 }

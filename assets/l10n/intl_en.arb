@@ -2052,6 +2052,14 @@
     "@sendAsText": {
         "type": "String"
     },
+    "sendAsVoiceMessage": "Send as voice message",
+    "@sendAsVoiceMessage": {
+        "type": "String"
+    },
+    "sendAsVoiceMessageHint": "Ogg Opus audio files are sent as voice messages by default",
+    "@sendAsVoiceMessageHint": {
+        "type": "String"
+    },
     "sendAudio": "Send audio",
     "@sendAudio": {
         "type": "String",

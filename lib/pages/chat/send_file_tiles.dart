@@ -6,10 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mime/mime.dart';
 
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/utils/ogg_opus_voice.dart';
 import 'package:extera_next/utils/size_string.dart';
 
 String? fileCategory(XFile file) =>
-    (file.mimeType ?? lookupMimeType(file.name))?.split('/').first;
+    (file.mimeType ?? lookupMimeType(file.name) ?? fallbackAudioMimeType(file))
+        ?.split('/')
+        .first;
 
 class SendFileTiles extends StatefulWidget {
   final List<XFile> files;

@@ -17,6 +17,7 @@ import 'package:extera_next/utils/gallery_picker.dart';
 import 'package:extera_next/utils/loading_snackbar_extension.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_file_extension.dart';
+import 'package:extera_next/utils/ogg_opus_voice.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/utils/size_string.dart';
 import 'package:extera_next/widgets/adaptive_dialogs/dialog_text_field.dart';
@@ -66,6 +67,7 @@ class SendFileDialogState extends State<SendFileDialog> {
     setState(() {
       _files.addAll(added);
       _combinedSize = _calcCombinedFileSize();
+      voiceDefault = _calcVoiceDefault();
     });
   }
 
@@ -77,12 +79,39 @@ class SendFileDialogState extends State<SendFileDialog> {
     setState(() {
       _files.removeAt(index);
       _combinedSize = _calcCombinedFileSize();
+      voiceDefault = _calcVoiceDefault();
     });
   }
 
   bool compress = true;
   bool isSending = false;
   String? contentWarning;
+  bool? sendAsVoice;
+
+  /// Per-file Ogg Opus detection, cached for the lifetime of the dialog.
+  final _oggOpusCache = Map<XFile, Future<bool>>.identity();
+
+  /// Voice messages default to on when every audio attachment is an actual
+  /// Ogg Opus recording, and to off for any other audio.
+  late Future<bool> voiceDefault = _calcVoiceDefault();
+
+  Future<bool> _isOggOpus(XFile file) =>
+      _oggOpusCache.putIfAbsent(file, () async {
+        try {
+          // 512 bytes always contain the first page of a conformant Ogg Opus
+          // stream; the whole file is not loaded just to detect the format.
+          return isOggOpus(await readPrefix(file, 512));
+        } catch (e) {
+          Logs().w('Unable to inspect audio attachment', e);
+          return false;
+        }
+      });
+
+  Future<bool> _calcVoiceDefault() async {
+    final audio = _files.where((file) => fileCategory(file) == 'audio');
+    if (audio.isEmpty) return false;
+    return (await Future.wait(audio.map(_isOggOpus))).every((value) => value);
+  }
 
   /// Images smaller than 20kb don't need compression.
   static const int minSizeToCompress = 20 * 1000;
@@ -123,11 +152,17 @@ class SendFileDialogState extends State<SendFileDialog> {
         Navigator.of(context).pop();
       }
       if (outerContext.mounted) {
-        uploadStarted = await ForegroundTaskManager.startFileUpload(outerContext);
+        uploadStarted = await ForegroundTaskManager.startFileUpload(
+          outerContext,
+        );
       }
 
       final useGalleries =
           AppSettings.useExperimentalGalleries.value && _files.length > 1;
+
+      // Resolved once so every audio attachment and the rate limit retry send
+      // the same voice message content.
+      final voiceEnabled = !useGalleries && (sendAsVoice ?? await voiceDefault);
 
       if (useGalleries) {
         await _sendGallery(
@@ -143,7 +178,10 @@ class SendFileDialogState extends State<SendFileDialog> {
           final MatrixFile file;
           MatrixImageFile? thumbnail;
           final length = await xfile.length();
-          final mimeType = xfile.mimeType ?? lookupMimeType(xfile.path);
+          final mimeType =
+              xfile.mimeType ??
+              lookupMimeType(xfile.path) ??
+              fallbackAudioMimeType(xfile);
           final name = xfile.name.isNotEmpty
               ? xfile.name
               : "file.${mimeType!.split('/').last}";
@@ -259,6 +297,14 @@ class SendFileDialogState extends State<SendFileDialog> {
             };
           }
 
+          if (voiceEnabled && file is MatrixAudioFile) {
+            // Duration and waveform are only included when already known;
+            // picking a file provides neither.
+            extraContent.addAll(
+              voiceMessageExtraContent(duration: file.duration),
+            );
+          }
+
           if (widget.outerContext.mounted) widget.onClearReply?.call();
 
           try {
@@ -359,7 +405,10 @@ class SendFileDialogState extends State<SendFileDialog> {
   }) async {
     final outerContext = widget.outerContext;
     final length = await xfile.length();
-    final mimeType = xfile.mimeType ?? lookupMimeType(xfile.path);
+    final mimeType =
+        xfile.mimeType ??
+        lookupMimeType(xfile.path) ??
+        fallbackAudioMimeType(xfile);
     final name = xfile.name.isNotEmpty
         ? xfile.name
         : "file.${mimeType!.split('/').last}";
@@ -711,6 +760,10 @@ class SendFileDialogState extends State<SendFileDialog> {
         categories.contains('image') ||
         (PlatformInfos.isMobile && categories.contains('video'));
 
+    final showVoiceToggle =
+        categories.contains('audio') &&
+        !(AppSettings.useExperimentalGalleries.value && _files.length > 1);
+
     return FutureBuilder<String>(
       future: _combinedSize,
       builder: (context, snapshot) {
@@ -830,6 +883,42 @@ class SendFileDialogState extends State<SendFileDialog> {
                           ),
                         ),
                       ],
+                    ),
+                  if (showVoiceToggle)
+                    FutureBuilder<bool>(
+                      future: voiceDefault,
+                      builder: (context, snapshot) {
+                        final value = sendAsVoice ?? snapshot.data ?? false;
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Switch.adaptive(
+                              value: value,
+                              onChanged: isSending
+                                  ? null
+                                  : (enabled) =>
+                                        setState(() => sendAsVoice = enabled),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l10n.sendAsVoiceMessage,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  Text(
+                                    l10n.sendAsVoiceMessageHint,
+                                    style: theme.textTheme.labelSmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                 ],
               ),
