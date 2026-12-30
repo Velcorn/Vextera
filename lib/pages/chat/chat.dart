@@ -36,6 +36,7 @@ import 'package:extera_next/pages/chat/vote_results_dialog.dart';
 import 'package:extera_next/pages/chat_details/chat_details.dart';
 import 'package:extera_next/pages/dialer/livekit_call_screen.dart';
 import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
+import 'package:extera_next/utils/bridge_call.dart';
 import 'package:extera_next/utils/clipboard_utils.dart';
 import 'package:extera_next/utils/error_reporter.dart';
 import 'package:extera_next/utils/file_selector.dart';
@@ -2555,7 +2556,14 @@ class ChatController extends State<ChatPageWithRoom>
   void showEventInfo([Event? event]) =>
       (event ?? selectedEvents.single).showInfoDialog(context, timeline: timeline);
 
-  void onLiveKitCallButtonTap() async {
+  BridgeCall? get bridgeCall => BridgeCall.forRoom(room);
+
+  void onCallButtonTap() async {
+    final target = bridgeCall;
+    if (target != null) {
+      await target.open(context);
+      return;
+    }
     final confirmed = await showOkCancelAlertDialog(
       context: context,
       title: L10n.of(context).placeCall,
@@ -2573,7 +2581,7 @@ class ChatController extends State<ChatPageWithRoom>
           content: Text(L10n.of(context).errorWithMessage('Element Call: $e')),
         ),
       );
-      Logs().e("onLiveKitCallButtonTap", e);
+      Logs().e("onCallButtonTap", e);
     }
   }
 

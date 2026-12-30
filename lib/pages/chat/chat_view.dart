@@ -194,11 +194,18 @@ class _ChatViewState extends State<ChatView> {
           ),
       ];
     } else if (!controller.room.isArchived) {
+      final bridgeCall = controller.bridgeCall;
       return [
-        if (AppSettings.experimentalLiveKit.value)
+        if (bridgeCall != null)
+          IconButton(
+            onPressed: controller.onCallButtonTap,
+            icon: const Icon(Icons.call_outlined),
+            tooltip: L10n.of(context).openCallApp(bridgeCall.app.label),
+          )
+        else if (AppSettings.experimentalLiveKit.value)
           if (callMembers > 0)
             FilledButton.tonal(
-              onPressed: () => controller.onLiveKitCallButtonTap(),
+              onPressed: controller.onCallButtonTap,
               child: Row(
                 mainAxisSize: .min,
                 spacing: 2,
@@ -210,7 +217,7 @@ class _ChatViewState extends State<ChatView> {
             )
           else
             IconButton(
-              onPressed: () => controller.onLiveKitCallButtonTap(),
+              onPressed: controller.onCallButtonTap,
               icon: const Icon(Icons.call_outlined),
               tooltip: L10n.of(context).placeCall,
             ),

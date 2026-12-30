@@ -11,6 +11,7 @@ import 'package:extera_next/pages/dialer/livekit_call_screen.dart';
 import 'package:extera_next/pages/profile/profile_source_data_dialog.dart';
 import 'package:extera_next/pages/profile/profile_view.dart';
 import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
+import 'package:extera_next/utils/bridge_call.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc2666_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
@@ -185,27 +186,34 @@ class ProfileController extends State<ProfilePage> {
         client.isSoftIgnoredUser(widget.profile.userId);
   }
 
-  bool get showCallButton {
-    if (!AppSettings.experimentalLiveKit.value) return false;
+  Room? get _callRoom {
     final client = Matrix.of(context).client;
     final roomId = client.getDirectChatFromUserId(widget.profile.userId);
-    return roomId != null;
+    return roomId == null ? null : client.getRoomById(roomId);
+  }
+
+  bool get showCallButton {
+    final room = _callRoom;
+    return room != null &&
+        (AppSettings.experimentalLiveKit.value || BridgeCall.forRoom(room) != null);
   }
 
   void onCallTap() async {
+    final room = _callRoom;
+    if (room == null) return;
+    final target = BridgeCall.forRoom(room);
+    if (target != null) {
+      await target.open(context);
+      return;
+    }
     final confirmed = await showOkCancelAlertDialog(
       context: context,
       title: L10n.of(context).placeCall,
       message: L10n.of(context).elementCallDescription,
       okLabel: L10n.of(context).continueText,
     );
-    if (confirmed != OkCancelResult.ok) return;
-
-    final client = Matrix.of(context).client;
-    final roomId = client.getDirectChatFromUserId(widget.profile.userId);
-    if (roomId == null) return;
-    final room = client.getRoomById(roomId);
-    if (room == null) return;
+    if (confirmed != OkCancelResult.ok || !mounted || _callRoom != room) return;
+    final roomId = room.id;
     try {
       await openLiveKitCall(context, roomId);
       context.go('/rooms/$roomId');

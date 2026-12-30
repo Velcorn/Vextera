@@ -4,6 +4,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 import android.content.ComponentName
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -40,12 +41,42 @@ class MainActivity : FlutterActivity() {
             engine?.let { return it }
             val eng = FlutterEngine(context, emptyArray(), true, false)
             registerLauncherIconChannel(eng, context.applicationContext)
+            registerBridgeCallChannel(eng, context.applicationContext)
             SongColorsChannel(context.applicationContext, eng.dartExecutor.binaryMessenger)
             engine = eng
             return eng
         }
 
         private const val LAUNCHER_ICON_CHANNEL = "xyz.extera.next/launcher_icon"
+
+        private fun registerBridgeCallChannel(engine: FlutterEngine, context: Context) {
+            MethodChannel(engine.dartExecutor.binaryMessenger, "xyz.extera.next/bridge_call")
+                .setMethodCallHandler { call, result ->
+                    val packages = when (call.method) {
+                        "whatsapp" -> listOf("com.whatsapp", "com.whatsapp.w4b")
+                        "signal" -> listOf("org.thoughtcrime.securesms")
+                        else -> return@setMethodCallHandler result.notImplemented()
+                    }
+                    val link = call.arguments as? String
+                    // Keep the address inside the intended app. A UUID or group
+                    // without a phone link opens the app's conversation list.
+                    result.success(packages.any { target ->
+                        val intent = if (link == null) {
+                            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        } else {
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))
+                        }
+                        try {
+                            context.startActivity(intent.setPackage(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            true
+                        } catch (_: ActivityNotFoundException) {
+                            false
+                        } catch (_: SecurityException) {
+                            false
+                        }
+                    })
+                }
+        }
 
         // Activity aliases in AndroidManifest.xml, one per launcher icon
         private val launcherIconAliases = mapOf(
