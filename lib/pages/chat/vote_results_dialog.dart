@@ -4,8 +4,9 @@ import 'package:matrix/matrix.dart';
 import 'package:extera_next/config/app_config.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/adaptive_bottom_sheet.dart';
+import 'package:extera_next/utils/poll_results.dart';
 import 'package:extera_next/widgets/avatar.dart';
-import 'package:extera_next/widgets/list_divider.dart';
+import 'package:extera_next/widgets/poll_bar.dart';
 
 /// Shows a dialog with detailed poll results
 ///
@@ -20,16 +21,11 @@ Future<void> showPollResultsDialog(
   final pollContent = pollEvent.parsedPollEventContent.pollStartContent;
   final isDisclosed = pollContent.kind == PollKind.disclosed;
 
-  // Check if poll has ended
-  if (timeline != null) {
-    await pollEvent.fetchPollResponses(timeline);
-  }
-  final isEnded = timeline != null && pollEvent.getPollHasBeenEnded(timeline);
-
-  // Determine if we should show results and voter names
+  if (timeline == null) return;
+  await pollEvent.fetchPollResponses(timeline);
+  if (!context.mounted) return;
+  final isEnded = pollEvent.getPollHasBeenEnded(timeline);
   final shouldShowResults = isDisclosed || isEnded;
-  final shouldShowVoters = isDisclosed; // Only disclosed polls show who voted
-
   if (!shouldShowResults) {
     // Poll is undisclosed and not ended yet
     ScaffoldMessenger.of(context).showSnackBar(
@@ -38,32 +34,19 @@ Future<void> showPollResultsDialog(
     return;
   }
 
-  // Calculate results
-  final results = <String, int>{};
-  final voters = <String, List<String>>{}; // answerId -> list of userIds
-
-  if (timeline != null) {
-    final responses = pollEvent.getPollResponses(timeline);
-    responses.forEach((userId, answerIds) {
-      for (final answer in answerIds) {
-        results[answer] = (results[answer] ?? 0) + 1;
-        (voters[answer] ??= []).add(userId);
-      }
-    });
-  }
-
-  if (!context.mounted) return;
-
+  final changes = PollResults.changes(pollEvent);
   showAdaptiveBottomSheet(
     context: context,
     useRootNavigator: false,
-    builder: (context) => _PollResultsDialog(
-      pollEvent: pollEvent,
-      answers: pollContent.answers,
-      pollResults: results,
-      pollVoters: voters,
-      showVoters: shouldShowVoters,
-      isEnded: isEnded,
+    builder: (context) => StreamBuilder<Event>(
+      stream: changes,
+      builder: (context, _) => _PollResultsDialog(
+        pollEvent: pollEvent,
+        answers: pollContent.answers,
+        results: PollResults(pollEvent, timeline, pollContent),
+        showVoters: isDisclosed,
+        isEnded: pollEvent.getPollHasBeenEnded(timeline),
+      ),
     ),
   );
 }
@@ -71,29 +54,17 @@ Future<void> showPollResultsDialog(
 class _PollResultsDialog extends StatelessWidget {
   final Event pollEvent;
   final List<PollAnswer> answers;
-  final Map<String, int> pollResults;
-  final Map<String, List<String>> pollVoters;
+  final PollResults results;
   final bool showVoters;
   final bool isEnded;
 
   const _PollResultsDialog({
     required this.pollEvent,
     required this.answers,
-    required this.pollResults,
-    required this.pollVoters,
+    required this.results,
     required this.showVoters,
     required this.isEnded,
   });
-
-  int get totalVotes {
-    if (pollResults.isEmpty) return 0;
-    return pollResults.values.reduce((a, b) => a + b);
-  }
-
-  double _getPercentage(String answerId) {
-    if (totalVotes == 0) return 0.0;
-    return (pollResults[answerId] ?? 0) / totalVotes;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +90,7 @@ class _PollResultsDialog extends StatelessWidget {
           Text(question, style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(
-            L10n.of(context).totalVotes(totalVotes),
+            L10n.of(context).voterCount(results.total),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             ),
@@ -155,134 +126,131 @@ class _PollResultsDialog extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          Material(
-            borderRadius: BorderRadius.circular(AppConfig.borderRadius),
-            clipBehavior: .hardEdge,
-            color: theme.colorScheme.surfaceContainer,
-            child: ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: answers.length,
-              itemBuilder: (context, index) {
-                final answer = answers[index];
-                final answerId = answer.id;
-                final answerText = answer.mText.isEmpty
-                    ? 'Answer'
-                    : answer.mText;
-                final voteCount = pollResults[answerId] ?? 0;
-                final percentage = _getPercentage(answerId);
-                final voterIds = pollVoters[answerId] ?? [];
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const .all(16),
-                      child: Column(
-                        mainAxisAlignment: .start,
-                        crossAxisAlignment: .start,
+          for (final answer in answers)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                borderRadius: BorderRadius.circular(16),
+                color: theme.colorScheme.surfaceContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  answerText,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  '${(percentage * 100).toStringAsFixed(0)}%',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.colorScheme.onPrimaryContainer,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(
-                              value: percentage,
-                              minHeight: 8,
-                              backgroundColor:
-                                  theme.colorScheme.surfaceContainerHighest,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                theme.colorScheme.primary,
+                          Expanded(
+                            child: Text(
+                              answer.mText.isEmpty ? 'Answer' : answer.mText,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(width: 12),
                           Text(
-                            L10n.of(context).voteCount(voteCount),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.6,
-                              ),
+                            results.percentage(answer.id),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
-                          if (showVoters && voterIds.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: voterIds.map((userId) {
-                                return FutureBuilder<User?>(
-                                  future: pollEvent.room.requestUser(userId),
-                                  builder: (context, snapshot) {
-                                    final user = snapshot.data;
-                                    final displayName =
-                                        user?.calcDisplayname() ?? userId;
-
-                                    return Chip(
-                                      avatar: Avatar(
-                                        mxContent: user?.avatarUrl,
-                                        name: displayName,
-                                        size: 24,
-                                        client: pollEvent.room.client,
-                                      ),
-                                      label: Text(
-                                        displayName,
-                                        style: theme.textTheme.bodySmall,
-                                      ),
-                                      visualDensity: VisualDensity.compact,
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                      color: WidgetStateProperty.all(
-                                        theme
-                                            .colorScheme
-                                            .surfaceContainerLowest,
-                                      ),
-                                    );
-                                  },
-                                );
-                              }).toList(),
-                            ),
-                          ],
                         ],
                       ),
-                    ),
-                    if (index != answers.length - 1) const ListDivider(),
-                  ],
+                      const SizedBox(height: 10),
+                      PollBar(results.fraction(answer.id), height: 6),
+                      const SizedBox(height: 8),
+                      Text(
+                        L10n.of(context).voteCount(results.count(answer.id)),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (showVoters && results.count(answer.id) > 0)
+                        _VoterChips(pollEvent, results.voters(answer.id)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VoterChips extends StatefulWidget {
+  final Event event;
+  final List<String> voters;
+  const _VoterChips(this.event, this.voters);
+
+  @override
+  State<_VoterChips> createState() => _VoterChipsState();
+}
+
+class _VoterChipsState extends State<_VoterChips> {
+  bool expanded = false;
+  static const limit = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pollEvent = widget.event;
+    final voters = widget.voters;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          ...(expanded ? voters : voters.take(limit)).map((userId) {
+            final room = pollEvent.room;
+            final cached = room
+                .getState(EventTypes.RoomMember, userId)
+                ?.asUser(room);
+            return FutureBuilder<User?>(
+              key: ValueKey(userId),
+              initialData: cached,
+              future: cached == null ? room.requestUser(userId) : null,
+              builder: (context, snapshot) {
+                final user = cached ?? snapshot.data;
+                final name = user?.displayName?.trim();
+                final displayName =
+                    name != null && name.isNotEmpty && name != userId
+                    ? name
+                    : userId.localpart ?? '';
+
+                return Chip(
+                  avatar: Avatar(
+                    mxContent: user?.avatarUrl,
+                    name: displayName,
+                    size: 20,
+                    client: pollEvent.room.client,
+                  ),
+                  label: Text(
+                    displayName,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  color: WidgetStateProperty.all(
+                    theme.colorScheme.surfaceContainerHighest,
+                  ),
                 );
               },
+            );
+          }),
+          if (!expanded && voters.length > limit)
+            ActionChip(
+              label: Text('+${voters.length - limit}'),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              onPressed: () => setState(() => expanded = true),
             ),
-          ),
         ],
       ),
     );

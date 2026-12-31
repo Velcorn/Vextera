@@ -3823,6 +3823,8 @@
             }
         }
     },
+    "voterCount": "{count, plural, one{{count} voter} other{{count} voters}}",
+    "@voterCount": {"placeholders": {"count": {"type": "int"}}},
     "voteCount": "{count, plural, one{{count} vote} other{{count} votes}}",
     "@voteCount": {
         "placeholders": {

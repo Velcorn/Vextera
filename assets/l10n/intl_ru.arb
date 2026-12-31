@@ -3862,6 +3862,7 @@
             }
         }
     },
+    "voterCount": "{count, plural, one{{count} проголосовавший} few{{count} проголосовавших} many{{count} проголосовавших} other{{count} проголосовавших}}",
     "voteCount": "{count, plural, one{{count} голос} few{{count} голоса} many{{count} голосов} other{{count} голоса}}",
     "@voteCount": {
         "placeholders": {
