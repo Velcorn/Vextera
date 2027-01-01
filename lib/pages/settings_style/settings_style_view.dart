@@ -25,6 +25,7 @@ import '../../config/app_config.dart';
 import '../../widgets/settings_switch_list_tile.dart';
 import 'color_label.dart';
 import 'dracula_circle.dart';
+import 'group_receipt_tile.dart';
 import 'settings_style.dart';
 
 class SettingsStyleView extends StatelessWidget {
@@ -663,6 +664,14 @@ class SettingsStyleView extends StatelessWidget {
                                   ],
                                 ),
                           ).withSettingsSearchAnchor('readReceiptsStyle'),
+                        ],
+                        if (currentReadReceiptStyle ==
+                            ReadReceiptStyle.avatars) ...[
+                          const ListDivider(),
+                          GroupReceiptTile(
+                            selected: groupReceiptAvatars,
+                            onChanged: controller.setGroupReceiptAvatars,
+                          ).withSettingsSearchAnchor('groupReceiptAvatars'),
                         ],
                         // SettingsSwitchListTile.adaptive(
                         //   title: L10n.of(context).enableGradient,

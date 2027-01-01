@@ -37,6 +37,7 @@ enum AppSettings<T> {
     'xyz.extera.readReceiptsStyle',
     'checkmarks',
   ), // checkmarks | avatars
+  groupReceiptAvatars<String>('xyz.extera.groupReceiptAvatars', 'latest'),
 
   chatFilter<String>('xyz.extera.chatFilter', ''),
   uiFont<String>('xyz.extera.uiFont', 'Roboto'),

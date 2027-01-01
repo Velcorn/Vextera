@@ -3,6 +3,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
+import 'package:extera_next/pages/chat/events/read_receipt_style.dart';
 import 'package:extera_next/utils/platform_infos.dart';
 import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/theme_builder.dart';
@@ -134,6 +135,13 @@ List<SettingsSearchEntry> settingsSearchEntries(BuildContext context) {
       l10n.readReceiptsStyle,
       l10n.changeTheme,
       visible: _bubbleLayout,
+    ),
+    SettingsSearchEntry(
+      'style',
+      'groupReceiptAvatars',
+      l10n.groupReceiptAvatars,
+      l10n.changeTheme,
+      visible: (_) => currentReadReceiptStyle == ReadReceiptStyle.avatars,
     ),
     SettingsSearchEntry(
       'style',

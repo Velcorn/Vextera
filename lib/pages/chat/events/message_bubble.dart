@@ -16,6 +16,7 @@ import 'package:extera_next/pages/chat/events/thread_preview.dart';
 import 'package:extera_next/pages/chat/swipe_to_reply.dart';
 import 'package:extera_next/utils/date_time_extension.dart';
 import 'package:extera_next/utils/platform_infos.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:extera_next/utils/poll_events.dart';
 import 'package:extera_next/utils/privacy_options.dart';
 import 'package:extera_next/utils/string_color.dart';
@@ -258,14 +259,7 @@ class _MessageBubbleState extends State<MessageBubble> {
     final timeline = widget.timeline;
     final theme = Theme.of(context);
 
-    if (!{
-      EventTypes.Message,
-      EventTypes.Sticker,
-      EventTypes.Encrypted,
-      EventTypes.CallInvite,
-      PollEvents.pollStart,
-      PollEvents.pollStartUnstable,
-    }.contains(event.type)) {
+    if (!event.rendersAsMessage) {
       if (event.type.startsWith('m.call.')) {
         return const SizedBox.shrink();
       }
@@ -279,25 +273,17 @@ class _MessageBubbleState extends State<MessageBubble> {
       );
     }
 
-    if (event.type == EventTypes.Message &&
-        event.messageType == EventTypes.KeyVerificationRequest) {
-      return StateMessage(
-        event,
-        selected: widget.selected,
-        controller: widget.chatController,
-      );
-    }
-
     final client = Matrix.of(context).client;
     final ownMessage = event.senderId == client.userID;
     final isLeftAligned = !ownMessage || widget.singleSided;
     final alignment = isLeftAligned ? Alignment.topLeft : Alignment.topRight;
     final hasBeenRead = widget.hasBeenRead;
 
-    final readReceipts = currentReadReceiptStyle == ReadReceiptStyle.avatars
-        ? ReadReceiptAvatars.receiptsFor(event)
-        : const <Receipt>[];
-    final showReadReceipts = readReceipts.isNotEmpty;
+    final avatars = ReadReceiptAvatars.forEvent(
+      event,
+      timeline,
+      widget.chatController?.filteredEvents,
+    );
 
     var color = theme.colorScheme.surfaceContainerHigh;
     final displayTime =
@@ -978,7 +964,7 @@ class _MessageBubbleState extends State<MessageBubble> {
         widget.selected ||
         widget.displayReadMarker ||
         forwardedHeader != null ||
-        showReadReceipts) {
+        avatars != null) {
       container = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: isLeftAligned
@@ -1013,7 +999,7 @@ class _MessageBubbleState extends State<MessageBubble> {
             ),
           ?forwardedHeader,
           row,
-          if (showReadReceipts) ReadReceiptAvatars(readReceipts),
+          ?avatars,
           if (showReactionsRow)
             Padding(
               padding: EdgeInsets.only(

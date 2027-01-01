@@ -10,6 +10,7 @@ import 'package:extera_next/pages/chat/events/thread_preview.dart';
 import 'package:extera_next/pages/chat/swipe_to_reply.dart';
 import 'package:extera_next/utils/date_time_extension.dart';
 import 'package:extera_next/utils/platform_infos.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:extera_next/utils/poll_events.dart';
 import 'package:extera_next/utils/privacy_options.dart';
 import 'package:extera_next/utils/string_color.dart';
@@ -23,7 +24,6 @@ import 'message_content.dart';
 import 'message_gestures.dart';
 import 'message_reactions.dart';
 import 'read_receipt_avatars.dart';
-import 'read_receipt_style.dart';
 import 'reply_content.dart';
 import 'state_message.dart';
 
@@ -92,15 +92,6 @@ class _MessageModernState extends State<MessageModern> {
     EventTypes.Message,
     EventTypes.Sticker,
     EventTypes.Encrypted,
-    PollEvents.pollStart,
-    PollEvents.pollStartUnstable,
-  };
-
-  static const _renderableEventTypes = {
-    EventTypes.Message,
-    EventTypes.Sticker,
-    EventTypes.Encrypted,
-    EventTypes.CallInvite,
     PollEvents.pollStart,
     PollEvents.pollStartUnstable,
   };
@@ -207,7 +198,7 @@ class _MessageModernState extends State<MessageModern> {
     final timeline = widget.timeline;
     final theme = Theme.of(context);
 
-    if (!_renderableEventTypes.contains(event.type)) {
+    if (!event.rendersAsMessage) {
       if (event.type.startsWith('m.call.')) {
         return const SizedBox.shrink();
       }
@@ -221,23 +212,15 @@ class _MessageModernState extends State<MessageModern> {
       );
     }
 
-    if (event.type == EventTypes.Message &&
-        event.messageType == EventTypes.KeyVerificationRequest) {
-      return StateMessage(
-        event,
-        selected: widget.selected,
-        controller: widget.chatController,
-      );
-    }
-
     final client = Matrix.of(context).client;
     final ownMessage = event.senderId == client.userID;
     // final hasBeenRead = widget.hasBeenRead;
 
-    final readReceipts = currentReadReceiptStyle == ReadReceiptStyle.avatars
-        ? ReadReceiptAvatars.receiptsFor(event)
-        : const <Receipt>[];
-    final showReadReceipts = readReceipts.isNotEmpty;
+    final avatars = ReadReceiptAvatars.forEvent(
+      event,
+      timeline,
+      widget.chatController?.filteredEvents,
+    );
 
     final displayTime =
         (event.type == EventTypes.RoomCreate ||
@@ -613,7 +596,7 @@ class _MessageModernState extends State<MessageModern> {
         displayTime ||
         widget.selected ||
         widget.displayReadMarker ||
-        showReadReceipts) {
+        avatars != null) {
       container = Column(
         mainAxisSize: .min,
         crossAxisAlignment: .start,
@@ -650,7 +633,7 @@ class _MessageModernState extends State<MessageModern> {
               ),
             ),
           row,
-          if (showReadReceipts) ReadReceiptAvatars(readReceipts),
+          ?avatars,
           if (showReactionsRow)
             Padding(
               padding: const .only(bottom: 4.0, left: 52.0, right: 12.0),

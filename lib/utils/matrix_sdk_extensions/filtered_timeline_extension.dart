@@ -57,6 +57,14 @@ extension VisibleInGuiExtension on List<Event> {
 }
 
 extension IsStateExtension on Event {
+  bool get rendersAsMessage =>
+      (type == EventTypes.Message &&
+          messageType != EventTypes.KeyVerificationRequest) ||
+      type == EventTypes.Sticker ||
+      type == EventTypes.Encrypted ||
+      type == EventTypes.CallInvite ||
+      PollEvents.isPollStart(type);
+
   bool get isVisibleInGui =>
       // always filter out edit and reaction relationships
       !{

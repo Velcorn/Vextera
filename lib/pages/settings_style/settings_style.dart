@@ -395,6 +395,12 @@ class SettingsStyleController extends State<SettingsStyle>
     });
   }
 
+  void setGroupReceiptAvatars(GroupReceiptAvatars value) {
+    setState(() {
+      AppSettings.groupReceiptAvatars.setItem(value.name);
+    });
+  }
+
   void showBubbleSideSheet() async {
     final current = bubbleSide;
     await showAdaptiveBottomSheet(
