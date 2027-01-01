@@ -8,9 +8,12 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var scrollChannel: MethodChannel? = null
+    private var previousRefreshRate: Float? = null
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -23,6 +26,41 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         GalleryPicker.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        scrollChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "xyz.extera.next/scroll")
+        scrollChannel?.setMethodCallHandler { call, result ->
+            if (call.method != "setScrolling") {
+                result.notImplemented()
+            } else {
+                setScrolling(call.arguments == true)
+                result.success(null)
+            }
+        }
+    }
+
+    private fun setScrolling(active: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val params = window.attributes
+        if (active) {
+            if (previousRefreshRate != null || params.preferredDisplayModeId != 0) return
+            val screen = window.decorView.display ?: return
+            val current = screen.mode
+            val rate = screen.supportedModes
+                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+                .maxOfOrNull { it.refreshRate } ?: return
+            if (rate < 61f || rate <= params.preferredRefreshRate) return
+            previousRefreshRate = params.preferredRefreshRate
+            params.preferredRefreshRate = rate
+        } else {
+            params.preferredRefreshRate = previousRefreshRate ?: return
+            previousRefreshRate = null
+        }
+        window.attributes = params
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        scrollChannel?.setMethodCallHandler(null)
+        scrollChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

@@ -617,7 +617,12 @@ class ChatController extends State<ChatPageWithRoom>
       return;
     }
 
-    for (var i = 0; i < filteredEvents.length; i++) {
+    // Tags include the viewport and its cache, regardless of history length.
+    // Their insertion order changes as the user reverses direction.
+    final tags = scrollController.tagMap.keys.toList()..sort();
+    for (final tag in tags) {
+      final i = tag - autoScrollIndexForEvent(0);
+      if (i < 0 || i >= filteredEvents.length || i == cachedIndex) continue;
       final event = filteredEvents[i];
       if (!_isEventVisibleInScroll(event.eventId)) continue;
       _floatingDateEventIndex = i;
@@ -627,7 +632,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void _applyFloatingDate(DateTime date) {
-    if (floatingDateNotifier.value != date) {
+    if (!DateUtils.isSameDay(floatingDateNotifier.value, date)) {
       floatingDateNotifier.value = date;
     }
   }
@@ -1868,17 +1873,19 @@ class ChatController extends State<ChatPageWithRoom>
     final tagContext = tagState?.context;
     if (tagContext == null) return false; // not currently laid out
     final renderBox = tagContext.findRenderObject() as RenderBox?;
-    if (renderBox == null || !renderBox.attached) return false;
+    if (renderBox == null || !renderBox.attached || !renderBox.hasSize) {
+      return false;
+    }
     final scrollRenderBox =
         scrollController.position.context.storageContext.findRenderObject()
             as RenderBox?;
     if (scrollRenderBox == null) return false;
-    final viewportTop = scrollRenderBox.localToGlobal(Offset.zero).dy;
-    final viewportBottom =
-        viewportTop + scrollController.position.viewportDimension;
-    final widgetTop = renderBox.localToGlobal(Offset.zero).dy;
+    final widgetTop = renderBox
+        .localToGlobal(Offset.zero, ancestor: scrollRenderBox)
+        .dy;
     final widgetBottom = widgetTop + renderBox.size.height;
-    return widgetBottom > viewportTop && widgetTop < viewportBottom;
+    return widgetBottom > 0 &&
+        widgetTop < scrollController.position.viewportDimension;
   }
 
   Future<void> scrollToEventId(

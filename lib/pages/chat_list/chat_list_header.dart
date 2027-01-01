@@ -41,7 +41,9 @@ class _ChatListHeaderDelegate extends SliverPersistentHeaderDelegate {
   final bool globalSearch;
   final double topPadding;
 
-  bool isShrink = false;
+  // Reuse the controls while the sliver changes height on each scroll frame.
+  late final Widget _searchBar = Builder(builder: _buildSearchBar);
+  late final Widget _profileTitle = Builder(builder: _buildProfileTitle);
 
   static const double _titleHeight = 56.0;
   static const double _searchBarHeight = 48.0; // 40 + 8 padding
@@ -105,20 +107,7 @@ class _ChatListHeaderDelegate extends SliverPersistentHeaderDelegate {
                         (titleMode == 'user' && controller.showAllAccounts))
                       const AppBarLogo()
                     else if (titleMode == 'user')
-                      FutureBuilder<Profile>(
-                        future: client.fetchOwnProfile(),
-                        builder: (context, snapshot) {
-                          return Text(
-                            snapshot.hasData && snapshot.data != null
-                                ? snapshot.data!.displayName ??
-                                      snapshot.data!.userId
-                                : AppConfig.applicationName,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          );
-                        },
-                      ),
+                      _profileTitle,
                     const Spacer(),
                     if (controller.bottomNavigationActions) ...[
                       _SyncStatusIndicator(client: client),
@@ -151,158 +140,148 @@ class _ChatListHeaderDelegate extends SliverPersistentHeaderDelegate {
               child: Align(
                 alignment: Alignment.topCenter,
                 heightFactor: progress,
-                child: Opacity(
-                  opacity: progress,
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      left: 16,
-                      right: 16,
-                      bottom: 8,
-                    ),
-                    child: StreamBuilder(
-                      stream: client.onSyncStatus.stream,
-                      builder: (context, snapshot) {
-                        final status =
-                            client.onSyncStatus.value ??
-                            const SyncStatusUpdate(
-                              SyncStatus.waitingForResponse,
-                            );
-                        final hide =
-                            client.onSync.value != null &&
-                            status.status != SyncStatus.error &&
-                            client.prevBatch != null;
-                        return SizedBox(
-                          height: 40,
-                          child: TextField(
-                            controller: controller.searchController,
-                            focusNode: controller.searchFocusNode,
-                            textInputAction: TextInputAction.search,
-                            style: const TextStyle(fontSize: 14),
-                            onChanged: (text) => controller.onSearchEnter(
-                              text,
-                              globalSearch: false,
-                            ),
-                            onSubmitted: (text) => controller.onSearchEnter(
-                              text,
-                              globalSearch: globalSearch,
-                            ),
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: theme.colorScheme.secondaryContainer,
-                              border: OutlineInputBorder(
-                                borderSide: BorderSide.none,
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              hintText: hide
-                                  ? L10n.of(context).searchChatsRooms
-                                  : status.calcLocalizedString(context),
-                              hintStyle: TextStyle(
-                                fontSize: 14,
-                                color: status.error != null
-                                    ? theme.colorScheme.error
-                                    : theme.colorScheme.onSecondaryContainer,
-                                fontWeight: FontWeight.normal,
-                              ),
-                              prefixIcon: hide
-                                  ? controller.isSearchMode
-                                        ? IconButton(
-                                            tooltip: L10n.of(context).cancel,
-                                            icon: const Icon(
-                                              Icons.close_outlined,
-                                              size: 20,
-                                            ),
-                                            onPressed: controller.cancelSearch,
-                                            color: theme
-                                                .colorScheme
-                                                .onSecondaryContainer,
-                                          )
-                                        : IconButton(
-                                            onPressed: controller.startSearch,
-                                            icon: Icon(
-                                              Icons.search_outlined,
-                                              size: 20,
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSecondaryContainer,
-                                            ),
-                                          )
-                                  : Container(
-                                      margin: const EdgeInsets.all(2),
-                                      child: SizedBox.square(
-                                        dimension: 24,
-                                        child: Center(
-                                          child: CircularProgressIndicator(
-                                            constraints: const .tightFor(
-                                              width: 24,
-                                              height: 24,
-                                            ),
-                                            strokeWidth: 2,
-                                            value: status.progress,
-                                            valueColor: status.error != null
-                                                ? AlwaysStoppedAnimation<Color>(
-                                                    theme.colorScheme.error,
-                                                  )
-                                                : null,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                              suffixIcon:
-                                  controller.isSearchMode && globalSearch
-                                  ? controller.isSearching
-                                        ? const Padding(
-                                            padding: EdgeInsets.symmetric(
-                                              vertical: 8.0,
-                                              horizontal: 10,
-                                            ),
-                                            child: SizedBox.square(
-                                              dimension: 20,
-                                              child:
-                                                  CircularProgressIndicator.adaptive(
-                                                    strokeWidth: 2,
-                                                  ),
-                                            ),
-                                          )
-                                        : TextButton.icon(
-                                            onPressed: controller.setServer,
-                                            style: TextButton.styleFrom(
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(99),
-                                              ),
-                                              textStyle: const TextStyle(
-                                                fontSize: 11,
-                                              ),
-                                            ),
-                                            icon: const Icon(
-                                              Icons.edit_outlined,
-                                              size: 14,
-                                            ),
-                                            label: Text(
-                                              controller.searchServer ??
-                                                  Matrix.of(
-                                                    context,
-                                                  ).client.homeserver!.host,
-                                              maxLines: 2,
-                                            ),
-                                          )
-                                  : null,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
+                child: Opacity(opacity: progress, child: _searchBar),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildProfileTitle(BuildContext context) {
+    return FutureBuilder<Profile>(
+      future: Matrix.of(context).client.fetchOwnProfile(),
+      builder: (context, snapshot) => Text(
+        snapshot.data?.displayName ??
+            snapshot.data?.userId ??
+            AppConfig.applicationName,
+        style: Theme.of(
+          context,
+        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final client = Matrix.of(context).client;
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+      child: StreamBuilder(
+        stream: client.onSyncStatus.stream,
+        builder: (context, snapshot) {
+          final status =
+              client.onSyncStatus.value ??
+              const SyncStatusUpdate(SyncStatus.waitingForResponse);
+          final hide =
+              client.onSync.value != null &&
+              status.status != SyncStatus.error &&
+              client.prevBatch != null;
+          return SizedBox(
+            height: 40,
+            child: TextField(
+              controller: controller.searchController,
+              focusNode: controller.searchFocusNode,
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(fontSize: 14),
+              onChanged: (text) =>
+                  controller.onSearchEnter(text, globalSearch: false),
+              onSubmitted: (text) =>
+                  controller.onSearchEnter(text, globalSearch: globalSearch),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: theme.colorScheme.secondaryContainer,
+                border: OutlineInputBorder(
+                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                hintText: hide
+                    ? L10n.of(context).searchChatsRooms
+                    : status.calcLocalizedString(context),
+                hintStyle: TextStyle(
+                  fontSize: 14,
+                  color: status.error != null
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.onSecondaryContainer,
+                  fontWeight: FontWeight.normal,
+                ),
+                prefixIcon: hide
+                    ? controller.isSearchMode
+                          ? IconButton(
+                              tooltip: L10n.of(context).cancel,
+                              icon: const Icon(Icons.close_outlined, size: 20),
+                              onPressed: controller.cancelSearch,
+                              color: theme.colorScheme.onSecondaryContainer,
+                            )
+                          : IconButton(
+                              onPressed: controller.startSearch,
+                              icon: Icon(
+                                Icons.search_outlined,
+                                size: 20,
+                                color: theme.colorScheme.onSecondaryContainer,
+                              ),
+                            )
+                    : Container(
+                        margin: const EdgeInsets.all(2),
+                        child: SizedBox.square(
+                          dimension: 24,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              constraints: const .tightFor(
+                                width: 24,
+                                height: 24,
+                              ),
+                              strokeWidth: 2,
+                              value: status.progress,
+                              valueColor: status.error != null
+                                  ? AlwaysStoppedAnimation<Color>(
+                                      theme.colorScheme.error,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ),
+                suffixIcon: controller.isSearchMode && globalSearch
+                    ? controller.isSearching
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: 8.0,
+                                horizontal: 10,
+                              ),
+                              child: SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator.adaptive(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          : TextButton.icon(
+                              onPressed: controller.setServer,
+                              style: TextButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                textStyle: const TextStyle(fontSize: 11),
+                              ),
+                              icon: const Icon(Icons.edit_outlined, size: 14),
+                              label: Text(
+                                controller.searchServer ??
+                                    Matrix.of(context).client.homeserver!.host,
+                                maxLines: 2,
+                              ),
+                            )
+                    : null,
+              ),
+            ),
+          );
+        },
       ),
     );
   }

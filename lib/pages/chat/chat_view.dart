@@ -33,6 +33,7 @@ import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/chat_settings_popup_menu.dart';
 import 'package:extera_next/widgets/matrix.dart';
 import 'package:extera_next/widgets/mini_audio_player.dart';
+import 'package:extera_next/widgets/scroll_refresh_rate.dart';
 import 'package:extera_next/widgets/unread_rooms_badge.dart';
 import 'chat_emoji_picker.dart';
 import 'chat_input_row.dart';
@@ -548,10 +549,7 @@ class _ChatViewState extends State<ChatView> {
               ),
             ),
             floatingActionButton: AnimatedBuilder(
-              animation: Listenable.merge([
-                controller.scrolledUpNotifier,
-                controller.floatingDateNotifier,
-              ]),
+              animation: controller.scrolledUpNotifier,
               builder: (context, _) {
                 final scrolledUp = controller.scrolledUpNotifier.value;
                 final show =
@@ -615,9 +613,11 @@ class _ChatViewState extends State<ChatView> {
                         ignoring: !controller.initialScrollDone,
                         child: GestureDetector(
                           onTap: controller.clearSingleSelectedEvent,
-                          child: ChatEventList(
-                            controller: controller,
-                            showThreadRoots: controller.showThreadRoots,
+                          child: ScrollRefreshRate(
+                            child: ChatEventList(
+                              controller: controller,
+                              showThreadRoots: controller.showThreadRoots,
+                            ),
                           ),
                         ),
                       ),
