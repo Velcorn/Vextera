@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/widgets/background_audio_player.dart';
+import 'package:extera_next/widgets/matrix.dart';
 
 /// A Material 3 mini audio player bar.
 ///
@@ -217,13 +218,15 @@ class _MiniPlayerContent extends StatelessWidget {
       return;
     }
 
+    final room = event.room;
+    Matrix.of(context).activateClientForRoom(room.client, room.id);
     if (event.relationshipType == RelationshipTypes.thread &&
         event.relationshipEventId != null) {
       context.go(
-        '/rooms/${event.roomId!}/threads/${event.relationshipEventId}?event=${event.eventId}',
+        '/rooms/${room.id}/threads/${event.relationshipEventId}?event=${event.eventId}',
       );
     } else {
-      context.go('/rooms/${event.roomId!}?event=${event.eventId}');
+      context.go('/rooms/${room.id}?event=${event.eventId}');
     }
   }
 
