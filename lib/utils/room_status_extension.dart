@@ -16,9 +16,7 @@ extension RoomStatusExtension on Room {
     final typingUsers = this.typingUsers;
     typingUsers.removeWhere((User u) => u.id == client.userID);
     typingUsers.removeWhere((User u) => client.ignoredUsers.contains(u.id));
-    typingUsers.removeWhere(
-      (User u) => client.shouldHideSoftIgnoredUser(u.id),
-    );
+    typingUsers.removeWhere((User u) => client.shouldHideSoftIgnoredUser(u.id));
 
     if (AppConfig.hideTypingUsernames) {
       typingText = L10n.of(context).isTyping;
@@ -165,7 +163,7 @@ extension RoomStatusExtension on Room {
   Future<bool> hasLaterReceipt(String eventId, Set<String> receipts) async {
     // The SDK stores synced IDs newest first. Both positions must be known.
     final ids = await client.database.getEventIdList(this);
-    final index = ids.indexOf(eventId);
+    final index = ids.indexOf(EventId(eventId));
     if (index <= 0) return false;
     if (ids.take(index).any(receipts.contains)) return true;
     final peer = readActivityPeer;

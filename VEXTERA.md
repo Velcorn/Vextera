@@ -28,6 +28,11 @@ cherry-pick it there.
 
 ## CI
 
+Tests and builds use the Matrix SDK revision in
+[`checkout-matrix-sdk.sh`](scripts/vextera/checkout-matrix-sdk.sh). Run
+`sh scripts/vextera/checkout-matrix-sdk.sh` from the repository root for a
+fresh sibling checkout. Update the revision alongside SDK dependency changes.
+
 - [Tests](.github/workflows/tests.yaml) checks pushes and pull requests to `dev` and publishes coverage on pushes.
 - [`vextera.yaml`](.github/workflows/vextera.yaml) builds and releases the APK
   and Arch package on pushes to `dev`, except pushes that only change docs

@@ -29,8 +29,6 @@ permissions:
 env:
   # upstream .tool_versions.yaml lags pubspec.lock, which needs >=3.47
   FLUTTER_VERSION: 3.47.9
-  SDK_REPO: https://source.extera.xyz/Extera/matrix-dart-sdk.git
-  SDK_BRANCH: dev
 
 jobs:
   meta:
@@ -68,7 +66,7 @@ jobs:
           ref: ${{ needs.meta.outputs.sha }}
 
       - name: Checkout matrix-dart-sdk (path dependency)
-        run: git clone --depth 1 -b "$SDK_BRANCH" "$SDK_REPO" ../matrix-dart-sdk
+        run: sh scripts/vextera/checkout-matrix-sdk.sh
 
       - name: Load pinned tool versions
         run: grep -Ev '^[[:space:]]*(#|$)' .github/workflows/versions.env >> "$GITHUB_ENV"
@@ -137,7 +135,7 @@ jobs:
           ref: ${{ needs.meta.outputs.sha }}
 
       - name: Checkout matrix-dart-sdk (path dependency)
-        run: git clone --depth 1 -b "$SDK_BRANCH" "$SDK_REPO" ../matrix-dart-sdk
+        run: sh scripts/vextera/checkout-matrix-sdk.sh
 
       - name: Install Flutter and Rust
         run: |

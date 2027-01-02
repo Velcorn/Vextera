@@ -107,7 +107,7 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
 
   void activateClientForRoom(Client roomClient, String roomId) {
     if (client == roomClient ||
-        client.getRoomById(roomId)?.membership == Membership.join) {
+        client.getRoomById(RoomId(roomId))?.membership == Membership.join) {
       return;
     }
     setActiveClient(roomClient);

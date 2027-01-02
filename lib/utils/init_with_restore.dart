@@ -124,10 +124,12 @@ extension InitWithRestoreExtension on Client {
         await init(
           newToken: sessionBackup.accessToken,
           newOlmAccount: sessionBackup.olmAccount,
-          newDeviceID: sessionBackup.deviceId,
+          newDeviceID: sessionBackup.deviceId == null
+              ? null
+              : DeviceId(sessionBackup.deviceId!),
           newDeviceName: sessionBackup.deviceName,
           newHomeserver: Uri.tryParse(sessionBackup.homeserver),
-          newUserID: sessionBackup.userId,
+          newUserID: UserId(sessionBackup.userId),
           waitForFirstSync: false,
           waitUntilLoadCompletedLoaded: false,
           onInitStateChanged: (state) {

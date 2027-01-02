@@ -2,7 +2,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
-import 'package:matrix/matrix.dart' show Client, Logs, Room;
+import 'package:matrix/matrix.dart' show Client, Logs, Room, RoomId;
 
 import 'package:extera_next/utils/foreground_task_manager.dart';
 import 'package:extera_next/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -46,7 +46,7 @@ class LiveKitCallManager {
     final id = _currentRoomId;
     final c = client;
     if (id == null || c == null) return null;
-    return c.getRoomById(id);
+    return c.getRoomById(RoomId(id));
   }
 
   lk.Room? get room => _room;
@@ -186,7 +186,7 @@ class LiveKitCallManager {
 
     try {
       if (client != null && stateKey != null && roomId != null) {
-        final matrixRoom = client.getRoomById(roomId);
+        final matrixRoom = client.getRoomById(RoomId(roomId));
         try {
           await matrixRoom?.leaveMatrixRtcCall();
         } catch (ex) {

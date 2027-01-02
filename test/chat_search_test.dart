@@ -69,7 +69,7 @@ class _Room extends Fake implements Room {
   // ignore: non_constant_identifier_names
   String? prev_batch = 'server';
   @override
-  String get id => '!weekend:example.org';
+  RoomId get id => RoomId('!weekend:example.org');
   @override
   final Map<String, BasicEvent> roomAccountData = {};
   @override
@@ -77,7 +77,7 @@ class _Room extends Fake implements Room {
   late final people = [
     for (final name in ['Anna', 'Andre', 'Hannah'])
       User(
-        '@${name.toLowerCase()}:example.org',
+        UserId('@${name.toLowerCase()}:example.org'),
         displayName: name,
         membership: name == 'Hannah' ? 'leave' : 'join',
         room: this,
@@ -117,7 +117,7 @@ class _Room extends Fake implements Room {
         Event(
           content: {'body': body, 'msgtype': MessageTypes.Text},
           type: EventTypes.Message,
-          eventId: 'e$i',
+          eventId: EventId('e$i'),
           senderId: people.first.id,
           originServerTs: DateTime.now().subtract(Duration(days: 4 + i * 31)),
           room: this,
@@ -286,7 +286,10 @@ void main() {
     await tester.pumpAndSettle();
     // Result tiles behind the sheet also show the member name.
     final checkbox = find
-        .descendant(of: find.byType(CheckboxListTile), matching: find.text('Anna'))
+        .descendant(
+          of: find.byType(CheckboxListTile),
+          matching: find.text('Anna'),
+        )
         .first;
     await tester.tap(checkbox);
     await tester.pumpAndSettle();

@@ -14,6 +14,9 @@ class DummyTimeline extends Timeline {
   void cancelSubscriptions() {}
 
   @override
+  Future<void> fetchMissingRelations(Iterable<Event> events) async {}
+
+  @override
   List<Event> get events => throw UnimplementedError();
 
   @override

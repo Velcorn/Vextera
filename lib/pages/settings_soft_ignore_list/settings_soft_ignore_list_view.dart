@@ -75,7 +75,9 @@ class SettingsSoftIgnoreListView extends StatelessWidget {
                   return ListView.builder(
                     itemCount: softIgnoredUsers.length,
                     itemBuilder: (c, i) => FutureBuilder<Profile>(
-                      future: client.getProfileFromUserId(softIgnoredUsers[i]),
+                      future: client.getProfileFromUserId(
+                        UserId(softIgnoredUsers[i]),
+                      ),
                       builder: (c, s) => ListTile(
                         leading: Avatar(
                           mxContent: s.data?.avatarUrl ?? Uri.parse(''),

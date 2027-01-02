@@ -29,7 +29,7 @@ class InvitationSelectionController extends State<InvitationSelection> {
 
   Future<List<User>> getContacts(BuildContext context) async {
     final client = Matrix.of(context).client;
-    final room = client.getRoomById(roomId!)!;
+    final room = client.getRoomById(RoomId(roomId!))!;
 
     final participants = room.getParticipants();
     participants.removeWhere(
@@ -48,11 +48,11 @@ class InvitationSelectionController extends State<InvitationSelection> {
   }
 
   void inviteAction(BuildContext context, String id, String displayname) async {
-    final room = Matrix.of(context).client.getRoomById(roomId!)!;
+    final room = Matrix.of(context).client.getRoomById(RoomId(roomId!))!;
 
     final success = await showFutureLoadingDialog(
       context: context,
-      future: () => room.invite(id),
+      future: () => room.invite(UserId(id)),
     );
     if (success.error == null) {
       ScaffoldMessenger.of(context).showSnackBar(

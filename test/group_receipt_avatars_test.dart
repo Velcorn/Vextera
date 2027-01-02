@@ -15,7 +15,7 @@ class _Database extends Fake implements DatabaseApi {}
 class _Room extends Room {
   _Room()
     : super(
-        id: '!room:example.org',
+        id: const RoomId('!room:example.org'),
         client: Client('test', database: _Database()),
       );
 
@@ -32,8 +32,8 @@ class _Event extends Event {
   _Event(Room room, String id, {super.type = EventTypes.Message})
     : super(
         room: room,
-        eventId: id,
-        senderId: '@sender:example.org',
+        eventId: EventId(id),
+        senderId: const UserId('@sender:example.org'),
         content: {'msgtype': 'm.text'},
         originServerTs: DateTime.utc(2027),
       );
@@ -46,7 +46,7 @@ class _Event extends Event {
       for (final name in ['sender', 'Alex', 'Sam', 'Jo', 'Mia', 'Lee'])
         Receipt(
           User(
-            '@${name.toLowerCase()}:example.org',
+            UserId('@${name.toLowerCase()}:example.org'),
             room: room,
             displayName: name,
           ),

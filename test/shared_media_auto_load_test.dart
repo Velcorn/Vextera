@@ -23,10 +23,11 @@ typedef _SearchPage = ({
 class _Database extends Fake implements DatabaseApi {}
 
 class _Client extends Client {
-  _Client(DatabaseApi database) : super('auto-load-fixture', database: database);
+  _Client(DatabaseApi database)
+    : super('auto-load-fixture', database: database);
 
   @override
-  String get userID => _alex;
+  UserId get userID => UserId(_alex);
 }
 
 class _Room extends Room {
@@ -36,12 +37,17 @@ class _Room extends Room {
 
   _Room(Client client)
     : super(
-        id: _roomId,
+        id: RoomId(_roomId),
         client: client,
         summary: RoomSummary.fromJson({'m.joined_member_count': 2}),
       ) {
     setState(
-      User(_alex, room: this, displayName: 'Alex Rivera', membership: 'join'),
+      User(
+        UserId(_alex),
+        room: this,
+        displayName: 'Alex Rivera',
+        membership: 'join',
+      ),
     );
   }
 
@@ -61,11 +67,10 @@ class _Room extends Room {
     final page = searchPages[nextBatch];
     if (page == null) throw StateError('unexpected batch $nextBatch');
     return (
-      events:
-          page.events
-              .where((event) => includeEventTypes.contains(event.type))
-              .where(searchFunc!)
-              .toList(),
+      events: page.events
+          .where((event) => includeEventTypes.contains(event.type))
+          .where(searchFunc!)
+          .toList(),
       nextBatch: page.nextBatch,
       searchedUntil: page.searchedUntil,
     );
@@ -89,8 +94,8 @@ List<Event> _images(_Room room, int start, int count) => [
   for (var i = start; i < start + count; i++)
     Event(
       room: room,
-      eventId: 'image-$i',
-      senderId: _alex,
+      eventId: EventId('image-$i'),
+      senderId: UserId(_alex),
       type: EventTypes.Message,
       originServerTs: DateTime.utc(2026, 12, 12, i ~/ 60, i % 60),
       content: {'msgtype': MessageTypes.Image, 'body': 'Photo $i'},
@@ -99,8 +104,8 @@ List<Event> _images(_Room room, int start, int count) => [
 
 Event _voice(_Room room) => Event(
   room: room,
-  eventId: 'voice',
-  senderId: _alex,
+  eventId: const EventId('voice'),
+  senderId: UserId(_alex),
   type: EventTypes.Message,
   originServerTs: DateTime.utc(2026, 12, 12, 3),
   content: {

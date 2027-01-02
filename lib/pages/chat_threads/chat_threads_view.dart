@@ -194,27 +194,16 @@ class _ThreadListItem extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                FutureBuilder<String>(
-                  future: thread.calcLocalizedBody(
+                Text(
+                  thread.calcLocalizedBody(
                     MatrixLocals(L10n.of(context)),
                     plaintextBody: true,
                     removeMarkdown: true,
                     hideReply: true,
                   ),
-                  initialData: thread.calcLocalizedBodyFallback(
-                    MatrixLocals(L10n.of(context)),
-                    plaintextBody: true,
-                    removeMarkdown: true,
-                    hideReply: true,
-                  ),
-                  builder: (context, snapshot) {
-                    return Text(
-                      snapshot.data ?? '',
-                      style: theme.textTheme.bodyMedium,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    );
-                  },
+                  style: theme.textTheme.bodyMedium,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),

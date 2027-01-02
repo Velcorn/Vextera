@@ -100,7 +100,7 @@ class LiveKitIncomingCallManager {
       _dismiss();
     }
 
-    final room = client.getRoomById(roomId);
+    final room = client.getRoomById(RoomId(roomId));
     if (room == null) return;
 
     _activeRoomId = roomId;
@@ -247,7 +247,7 @@ class _IncomingCallPopup extends StatelessWidget {
     final isColumn = FluffyThemes.isColumnMode(context);
     final useSlider = PlatformInfos.isMobile;
 
-    final sender = room.unsafeGetUserFromMemoryOrFallback(senderId);
+    final sender = room.unsafeGetUserFromMemoryOrFallback(UserId(senderId));
     final senderName = sender.calcDisplayname();
     final senderAvatar = sender.avatarUrl;
     final roomName = room.getLocalizedDisplayname(

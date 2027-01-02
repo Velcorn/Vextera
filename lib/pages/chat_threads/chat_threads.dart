@@ -22,7 +22,7 @@ class ChatThreadsController extends State<ChatThreads> {
 
   Room? get room {
     final client = Matrix.of(context).client;
-    return client.getRoomById(widget.roomId);
+    return client.getRoomById(RoomId(widget.roomId));
   }
 
   List<Event> get threads {

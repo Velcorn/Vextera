@@ -54,7 +54,7 @@ Future<String?> findEventIdAtTimestamp(Room room, DateTime timestamp) async {
 
     final context = await room.client.getEventContext(
       room.id,
-      eventId,
+      EventId(eventId),
       limit: 1,
     );
     final forward = direction == Direction.f;

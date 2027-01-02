@@ -45,7 +45,7 @@ class StatusMessageList extends StatelessWidget {
             future: Future.wait(
               client.interestingPresences.map(
                 (userId) => client.fetchCurrentPresence(
-                  userId,
+                  UserId(userId),
                   fetchOnlyFromCached: true,
                 ),
               ),
@@ -112,10 +112,7 @@ class PresenceAvatar extends StatelessWidget {
         final theme = Theme.of(context);
 
         final profile = snapshot.data;
-        final displayName =
-            profile?.displayName ??
-            presence.userid.localpart ??
-            presence.userid;
+        final displayName = profile?.displayName ?? presence.userid.localpart;
         final statusMsg = presence.statusMsg;
 
         const statusMsgBubbleElevation = 6.0;

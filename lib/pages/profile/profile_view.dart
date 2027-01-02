@@ -123,10 +123,7 @@ class ProfileView extends StatelessWidget {
     final useSoftIgnores = AppSettings.useSoftIgnores.value;
     final isSoftIgnored = client.softIgnoredUsers.contains(profile.userId);
     final borderRadius = BorderRadius.circular(AppConfig.borderRadius);
-    final displayname =
-        profile.displayName ??
-        profile.userId.localpart ??
-        L10n.of(context).user;
+    final displayname = profile.displayName ?? profile.userId.localpart;
     final theme = Theme.of(context);
     final isProfileRestricted = controller.isProfileRestricted;
     final avatar = isProfileRestricted ? null : profile.avatarUrl;

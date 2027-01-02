@@ -43,13 +43,13 @@ class _PeopleViewState extends State<PeopleView> {
     CachedProfileInformation? profile,
   ) {
     final client = Matrix.of(context).client;
-    final directChatId = client.getDirectChatFromUserId(userId);
+    final directChatId = client.getDirectChatFromUserId(UserId(userId));
 
     return InkWell(
       onTap: () => showProfile(
         context: context,
         profile: Profile(
-          userId: userId,
+          userId: UserId(userId),
           avatarUrl: profile?.avatarUrl,
           displayName: profile?.displayname,
         ),

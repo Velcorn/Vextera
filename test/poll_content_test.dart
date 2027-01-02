@@ -24,7 +24,7 @@ class _Timeline extends Fake implements Timeline {
 
 class _Poll {
   final room = Room(
-    id: '!test:example.org',
+    id: const RoomId('!test:example.org'),
     client: Client('test', database: _Database()),
   );
   final timeline = _Timeline();
@@ -34,8 +34,8 @@ class _Poll {
   _Poll({PollKind kind = PollKind.disclosed, int max = 1}) {
     start = Event(
       room: room,
-      senderId: '@alice:example.org',
-      eventId: r'$poll',
+      senderId: const UserId('@alice:example.org'),
+      eventId: const EventId(r'$poll'),
       originServerTs: DateTime.utc(2026),
       type: PollEventContent.startType,
       content: {
@@ -58,8 +58,8 @@ class _Poll {
   Event respond(String user, List<String> answers, {bool end = false}) {
     final event = Event(
       room: room,
-      senderId: '@$user:example.org',
-      eventId: '\$event${events.length}',
+      senderId: UserId('@$user:example.org'),
+      eventId: EventId('\$event${events.length}'),
       originServerTs: DateTime.utc(2026, 1, 1, 0, events.length + 1),
       type: end ? PollEventContent.endType : PollEventContent.responseType,
       content: {
@@ -117,8 +117,8 @@ void main() {
         Event(
           room: poll.room,
           type: EventTypes.RoomMember,
-          eventId: r'$member',
-          senderId: '@alice:example.org',
+          eventId: const EventId(r'$member'),
+          senderId: const UserId('@alice:example.org'),
           stateKey: '@alice:example.org',
           originServerTs: DateTime.utc(2026),
           content: {'membership': 'join', 'displayname': 'Alice Smith'},

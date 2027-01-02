@@ -50,7 +50,7 @@ class SettingsIgnoreListController extends State<SettingsIgnoreList> {
 
     showFutureLoadingDialog(
       context: context,
-      future: () => Matrix.of(context).client.ignoreUser(userId),
+      future: () => Matrix.of(context).client.ignoreUser(UserId(userId)),
     );
     controller.clear();
   }

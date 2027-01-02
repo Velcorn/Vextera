@@ -24,7 +24,8 @@ class ChatAccessSettingsController extends State<ChatAccessSettings> {
   bool visibilityLoading = false;
   bool historyVisibilityLoading = false;
   bool guestAccessLoading = false;
-  Room get room => Matrix.of(context).client.getRoomById(widget.roomId)!;
+  Room get room =>
+      Matrix.of(context).client.getRoomById(RoomId(widget.roomId))!;
   Set<Room> get knownSpaceParents => {
     ...room.client.rooms.where(
       (space) =>
@@ -32,7 +33,7 @@ class ChatAccessSettingsController extends State<ChatAccessSettings> {
           space.spaceChildren.any((child) => child.roomId == room.id),
     ),
     ...room.spaceParents
-        .map((parent) => room.client.getRoomById(parent.roomId ?? ''))
+        .map((parent) => room.client.getRoomById(RoomId(parent.roomId ?? '')))
         .whereType<Room>(),
   };
 
@@ -216,7 +217,7 @@ class ChatAccessSettingsController extends State<ChatAccessSettings> {
 
     final result = await showFutureLoadingDialog(
       context: context,
-      future: () => room.client.setRoomAlias(alias, room.id),
+      future: () => room.client.setRoomAlias(RoomAlias(alias), room.id),
     );
     if (result.error != null) return;
     setState(() {});
@@ -261,7 +262,7 @@ class ChatAccessSettingsController extends State<ChatAccessSettings> {
   void deleteAlias(String alias) async {
     await showFutureLoadingDialog(
       context: context,
-      future: () => room.client.deleteRoomAlias(alias),
+      future: () => room.client.deleteRoomAlias(RoomAlias(alias)),
     );
     setState(() {});
   }

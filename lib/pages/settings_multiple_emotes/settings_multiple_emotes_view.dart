@@ -13,7 +13,9 @@ class MultipleEmotesSettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final room = Matrix.of(context).client.getRoomById(controller.roomId!)!;
+    final room = Matrix.of(
+      context,
+    ).client.getRoomById(RoomId(controller.roomId!))!;
     return Scaffold(
       appBar: AppBar(
         leading: const Center(child: BackButton()),

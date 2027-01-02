@@ -147,7 +147,7 @@ class ChatListController extends State<ChatList>
   void setActiveSpace(String spaceId) async {
     _startupFilterPending = false;
     final client = Matrix.of(context).client;
-    final room = client.getRoomById(spaceId);
+    final room = client.getRoomById(RoomId(spaceId));
     if (room == null) return;
     await room.postLoad();
     if (!mounted || Matrix.of(context).client != client) return;
@@ -360,7 +360,7 @@ class ChatListController extends State<ChatList>
                 (room) => room.canonicalAlias == searchQuery,
               ) ==
               false) {
-        final response = await client.getRoomIdByAlias(searchQuery);
+        final response = await client.getRoomIdByAlias(RoomAlias(searchQuery));
         final roomId = response.roomId;
         if (roomId != null) {
           roomSearchResult.chunk.add(
@@ -370,7 +370,7 @@ class ChatListController extends State<ChatList>
               numJoinedMembers: 0,
               roomId: roomId,
               worldReadable: false,
-              canonicalAlias: searchQuery,
+              canonicalAlias: RoomAlias(searchQuery),
             ),
           );
         }
@@ -449,7 +449,7 @@ class ChatListController extends State<ChatList>
   }
 
   void editSpace(BuildContext context, String spaceId) async {
-    await Matrix.of(context).client.getRoomById(spaceId)!.postLoad();
+    await Matrix.of(context).client.getRoomById(RoomId(spaceId))!.postLoad();
     if (mounted) {
       context.push('/rooms/$spaceId/details');
     }
@@ -738,9 +738,7 @@ class ChatListController extends State<ChatList>
       Offset.zero & overlay.size,
     );
 
-    final displayname = room.vexteraDisplayname(
-      MatrixLocals(L10n.of(context)),
-    );
+    final displayname = room.vexteraDisplayname(MatrixLocals(L10n.of(context)));
 
     final spacesWithPowerLevels = room.client.rooms
         .where(
@@ -1141,9 +1139,7 @@ class ChatListController extends State<ChatList>
     final router = GoRouter.of(context);
     final clients = visibleClients;
     final activeClient = Matrix.of(context).client;
-    await Future.wait([
-      for (final client in clients) ?client.roomsLoading,
-    ]);
+    await Future.wait([for (final client in clients) ?client.roomsLoading]);
     if (!mounted || !_startupFilterPending) return;
     if (unreadRooms.isEmpty && activeClient.prevBatch == null) {
       await activeClient.onSyncStatus.stream.firstWhere(
@@ -1218,8 +1214,7 @@ class ChatListController extends State<ChatList>
 
   /// Whether search and settings live in the bottom navigation bar instead of
   /// the app bar. Also hides the spaces navigation rail in column mode.
-  bool get bottomNavigationActions =>
-      AppSettings.bottomNavigationActions.value;
+  bool get bottomNavigationActions => AppSettings.bottomNavigationActions.value;
 
   bool get showNavigationRail =>
       AppSettings.displayNavigationRail.value ||

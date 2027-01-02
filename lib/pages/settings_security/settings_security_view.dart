@@ -278,6 +278,11 @@ class SettingsSecurityView extends StatelessWidget {
                                     context,
                                   ).client.shareKeysWith,
                                   items: ShareKeysWith.values
+                                      // Keep the existing direct-verification policy.
+                                      .where(
+                                        (share) =>
+                                            share != ShareKeysWith.verifiedOnly,
+                                      )
                                       .map(
                                         (share) => DropdownMenuItem(
                                           value: share,
@@ -399,6 +404,8 @@ extension on ShareKeysWith {
         return l10n.crossVerifiedDevicesIfEnabled;
       case ShareKeysWith.crossVerified:
         return l10n.crossVerifiedDevices;
+      case ShareKeysWith.verifiedOnly:
+      // ignore: deprecated_member_use
       case ShareKeysWith.directlyVerifiedOnly:
         return l10n.verifiedDevicesOnly;
     }

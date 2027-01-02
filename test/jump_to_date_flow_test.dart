@@ -71,7 +71,7 @@ class _Harness {
         ..homeserver = Uri.parse('https://example.org')
         ..accessToken = 'mock';
   late final controller = _ChatController(
-    Room(id: '!chat:example.org', client: client),
+    Room(id: const RoomId('!chat:example.org'), client: client),
   );
 
   Future<http.Response> _respond(http.Request request) async {

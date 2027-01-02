@@ -126,7 +126,7 @@ class ProfileController extends State<ProfilePage> {
       isQueryingMutualRooms = true;
     });
     final rooms = (await client.queryMutualRoomsIds(widget.profile.userId))
-        .map((roomId) => client.getRoomById(roomId))
+        .map((roomId) => client.getRoomById(RoomId(roomId)))
         .where((room) => room != null && !room.isSpace && !room.isDirectChat);
     setState(() {
       mutualRooms = rooms.map((room) => room!).toList();
@@ -195,7 +195,8 @@ class ProfileController extends State<ProfilePage> {
   bool get showCallButton {
     final room = _callRoom;
     return room != null &&
-        (AppSettings.experimentalLiveKit.value || BridgeCall.forRoom(room) != null);
+        (AppSettings.experimentalLiveKit.value ||
+            BridgeCall.forRoom(room) != null);
   }
 
   void onCallTap() async {

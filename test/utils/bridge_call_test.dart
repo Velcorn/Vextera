@@ -14,7 +14,7 @@ class _Room extends Fake implements Room {
     states[type] = {
       protocol: StrippedStateEvent(
         type: type,
-        senderId: '@bridge:example.org',
+        senderId: const UserId('@bridge:example.org'),
         content: {
           'protocol': {'id': protocol, 'displayname': 'WhatsApp'},
           'channel': {

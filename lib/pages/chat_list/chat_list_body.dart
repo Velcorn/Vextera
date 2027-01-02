@@ -156,8 +156,7 @@ class ChatListViewBody extends StatelessWidget {
                                       userSearchResult
                                           .results[i]
                                           .userId
-                                          .localpart ??
-                                      L10n.of(context).unknownDevice,
+                                          .localpart,
                                   avatar: userSearchResult.results[i].avatarUrl,
                                   onPressed: () => showProfile(
                                     context: context,

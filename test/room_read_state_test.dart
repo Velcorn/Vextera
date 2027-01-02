@@ -35,7 +35,7 @@ class _Client extends Client {
 class _Room extends Room {
   _Room({int count = 0, this.hasNewMessages = false, this.markedUnread = false})
     : super(
-        id: '!chat:example.org',
+        id: const RoomId('!chat:example.org'),
         client: _Client(),
         notificationCount: count,
       );
@@ -67,8 +67,8 @@ class _Room extends Room {
 
 Event _event(Room room, String id) => Event(
   room: room,
-  eventId: id,
-  senderId: '@bob:example.org',
+  eventId: EventId(id),
+  senderId: const UserId('@bob:example.org'),
   type: EventTypes.Message,
   originServerTs: DateTime(2026),
   content: {'msgtype': MessageTypes.Text, 'body': 'Hello'},

@@ -5,7 +5,7 @@ import 'package:extera_next/pages/chat_search/chat_search_filter.dart';
 
 class _Room extends Fake implements Room {
   @override
-  String get id => "!room:example.org";
+  RoomId get id => RoomId("!room:example.org");
 }
 
 Event message({
@@ -17,8 +17,8 @@ Event message({
   DateTime? time,
 }) => Event(
   room: _Room(),
-  eventId: 'id',
-  senderId: 'anna',
+  eventId: const EventId('id'),
+  senderId: const UserId('anna'),
   type: type,
   originServerTs: time ?? DateTime(2026, 3, 29),
   content: {

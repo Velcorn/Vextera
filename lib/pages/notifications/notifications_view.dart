@@ -64,9 +64,14 @@ class NotificationsView extends StatelessWidget {
                           i == 0 ||
                           controller.notifications![i - 1].roomId !=
                               notification.roomId;
-                      var room = client.getRoomById(notification.roomId);
+                      var room = client.getRoomById(
+                        RoomId(notification.roomId),
+                      );
 
-                      room ??= Room(id: notification.roomId, client: client);
+                      room ??= Room(
+                        id: RoomId(notification.roomId),
+                        client: client,
+                      );
 
                       final event = Event.fromMatrixEvent(
                         notification.event,

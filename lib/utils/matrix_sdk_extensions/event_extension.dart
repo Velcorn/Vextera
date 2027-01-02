@@ -40,7 +40,7 @@ Event galleryItemEvent(Event parent, Map<String, dynamic> item, int index) =>
         ),
       },
       type: EventTypes.Message,
-      eventId: '${parent.eventId}:gallery:$index',
+      eventId: EventId('${parent.eventId}:gallery:$index'),
       senderId: parent.senderId,
       originServerTs: parent.originServerTs,
       room: parent.room,

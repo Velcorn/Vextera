@@ -13,7 +13,7 @@ import 'package:extera_next/utils/bridged_sender.dart';
 class _Event extends Fake implements Event {
   _Event(this.senderId, [this.content = const {}]);
   @override
-  final String senderId;
+  final UserId senderId;
   @override
   final Map<String, dynamic> content;
 }
@@ -50,8 +50,8 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({});
       await AppSettings.init(loadWebConfigFile: false);
-      final puppet = _Event('@telegram_123:example.org');
-      final bot = _Event('@signalbot:example.org');
+      final puppet = _Event(const UserId('@telegram_123:example.org'));
+      final bot = _Event(const UserId('@signalbot:example.org'));
       expect(isKnownBridgeBot(bot.senderId), isTrue);
       expect(isKnownBridgeBot(puppet.senderId), isFalse);
       await AppSettings.muteBridgedNotifications.setItem(false);
@@ -61,7 +61,9 @@ void main() {
       expect(bot.isMutedBridgedNotification, isTrue);
       for (final name in ['telegram', 'signalbot2', 'myslack_12']) {
         expect(
-          _Event('@$name:telegram_123.example.org').isMutedBridgedNotification,
+          _Event(
+            UserId('@$name:telegram_123.example.org'),
+          ).isMutedBridgedNotification,
           isFalse,
         );
       }
@@ -86,7 +88,7 @@ void main() {
         await tester.pumpWidget(
           _app(
             BridgeDeliveryDetails(
-              _Event(bot, {
+              _Event(UserId(bot), {
                 'status': status,
                 'delivered_to_users': [if (delivered) '@ana:example.org'],
                 'message': '  ',

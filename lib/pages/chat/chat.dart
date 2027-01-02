@@ -92,7 +92,7 @@ class ChatPage extends StatelessWidget {
   }
 
   Widget _buildChat(BuildContext context, Widget? child) {
-    final room = Matrix.of(context).client.getRoomById(roomId);
+    final room = Matrix.of(context).client.getRoomById(RoomId(roomId));
     if (room == null) {
       return Scaffold(
         appBar: AppBar(title: Text(L10n.of(context).oopsSomethingWentWrong)),
@@ -149,7 +149,7 @@ class ChatController extends State<ChatPageWithRoom>
     _syncSubscription = room.client.onSync.stream.listen(_onSync);
     pinnedEvents = PinnedEventsNotifier(
       getIds: () => room.pinnedEventIds,
-      loadEvent: (id) => room.getEventById(id),
+      loadEvent: (id) => room.getEventById(EventId(id)),
       changes: room.client.onSync.stream.where(_pinsChanged).map<void>((_) {}),
     )..refresh();
   }
@@ -252,8 +252,8 @@ class ChatController extends State<ChatPageWithRoom>
 
   late final String readMarkerEventId;
 
-  String get roomId => widget.room.id;
-  String? get threadRootEventId => widget.thread?.rootEvent.eventId;
+  RoomId get roomId => widget.room.id;
+  EventId? get threadRootEventId => widget.thread?.rootEvent.eventId;
 
   final AutoScrollController scrollController = AutoScrollController();
 
@@ -302,7 +302,8 @@ class ChatController extends State<ChatPageWithRoom>
 
   List<Event> get _selectedAttachments => selectedEvents
       .where(
-        (event) => !event.redacted && _attachmentTypes.contains(event.messageType),
+        (event) =>
+            !event.redacted && _attachmentTypes.contains(event.messageType),
       )
       .toList();
 
@@ -890,7 +891,7 @@ class ChatController extends State<ChatPageWithRoom>
       timeline?.cancelSubscriptions();
       final loaded = await room.getTimeline(
         onUpdate: updateView,
-        eventContextId: eventContextId,
+        eventContextId: eventContextId == null ? null : EventId(eventContextId),
       );
       if (!_installTimeline(loaded)) return;
     } catch (e, s) {
@@ -1527,13 +1528,13 @@ class ChatController extends State<ChatPageWithRoom>
     if (selectedEvents.length == 1) {
       return selectedEvents.first
           .getDisplayEvent(timeline!)
-          .calcLocalizedBodyFallback(MatrixLocals(L10n.of(context)));
+          .calcLocalizedBody(MatrixLocals(L10n.of(context)));
     }
     for (final event in selectedEvents) {
       if (copyString.isNotEmpty) copyString += '\n\n';
       copyString += event
           .getDisplayEvent(timeline!)
-          .calcLocalizedBodyFallback(
+          .calcLocalizedBody(
             MatrixLocals(L10n.of(context)),
             withSenderNamePrefix: true,
           );
@@ -2220,7 +2221,7 @@ class ChatController extends State<ChatPageWithRoom>
   Future<void> cancelEditWithConfirmation() async {
     final originalText = editEvent!
         .getDisplayEvent(timeline!)
-        .calcLocalizedBodyFallback(
+        .calcLocalizedBody(
           MatrixLocals(L10n.of(context)),
           withSenderNamePrefix: false,
           hideReply: true,
@@ -2560,8 +2561,8 @@ class ChatController extends State<ChatPageWithRoom>
   bool get isArchived =>
       {Membership.leave, Membership.ban}.contains(room.membership);
 
-  void showEventInfo([Event? event]) =>
-      (event ?? selectedEvents.single).showInfoDialog(context, timeline: timeline);
+  void showEventInfo([Event? event]) => (event ?? selectedEvents.single)
+      .showInfoDialog(context, timeline: timeline);
 
   BridgeCall? get bridgeCall => BridgeCall.forRoom(room);
 

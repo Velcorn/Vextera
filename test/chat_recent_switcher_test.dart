@@ -33,7 +33,7 @@ class _Client extends Fake implements Client {
   Map<String, BasicEvent> get accountData => const {};
 
   @override
-  String get userID => '@tester:example.org';
+  UserId get userID => UserId('@tester:example.org');
 
   @override
   bool isLogged() => true;
@@ -82,10 +82,12 @@ class _Room extends Fake implements Room {
   PushRuleState pushRuleState;
 
   @override
-  String get id => '!${name.split(' ').first.toLowerCase()}:example.org';
+  RoomId get id =>
+      RoomId('!${name.split(' ').first.toLowerCase()}:example.org');
 
   @override
-  String? get directChatMatrixID => isDirectChat ? '@${id.substring(1)}' : null;
+  UserId? get directChatMatrixID =>
+      isDirectChat ? UserId('@${id.substring(1)}') : null;
 
   @override
   bool get isUnread => notificationCount > 0;
@@ -179,7 +181,7 @@ Future<_Matrix> _pumpChat(
         path: '/rooms/:roomid',
         builder: (context, state) {
           final room = matrix.client.getRoomById(
-            state.pathParameters['roomid']!,
+            RoomId(state.pathParameters['roomid']!),
           )!;
           final name = room.getLocalizedDisplayname();
           final input = Material(

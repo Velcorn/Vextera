@@ -7,7 +7,7 @@ import 'package:extera_next/utils/own_room_activity.dart';
 
 class _Client extends Fake implements Client {
   @override
-  String? userID = '@ana:example.org';
+  UserId? userID = const UserId('@ana:example.org');
   @override
   final onTimelineEvent = CachedStreamController<Event>();
 }
@@ -16,15 +16,15 @@ class _Room extends Fake implements Room {
   @override
   final _Client client = _Client();
   @override
-  String get id => '!test:example.org';
+  RoomId get id => RoomId('!test:example.org');
   @override
   Event? lastEvent;
 
   Event event(int ms, {String? sender, String type = EventTypes.Message}) =>
       Event(
         room: this,
-        eventId: 'event-$ms',
-        senderId: sender ?? client.userID!,
+        eventId: EventId('event-$ms'),
+        senderId: UserId(sender ?? client.userID!),
         type: type,
         originServerTs: DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
         content: {},
@@ -68,7 +68,7 @@ void main() {
       stream.add(room.event(50));
       await tester.pump();
       expect(activity.lastActivity(room)?.millisecondsSinceEpoch, 30);
-      client.userID = '@bob:example.org';
+      client.userID = const UserId('@bob:example.org');
       expect(activity.lastActivity(room), isNull);
       activity.register(client, 'b');
       stream.add(room.event(60, type: EventTypes.Encrypted));

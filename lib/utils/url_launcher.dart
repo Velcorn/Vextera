@@ -206,7 +206,7 @@ class UrlLauncher {
         // Open or create a direct chat with this user
         final userId = primaryId;
         final client = matrix.client;
-        final roomId = client.getDirectChatFromUserId(userId);
+        final roomId = client.getDirectChatFromUserId(UserId(userId));
         if (roomId != null) {
           context.go('/rooms/$roomId');
           return;
@@ -218,9 +218,9 @@ class UrlLauncher {
       final profileResult = await showFutureLoadingSnackbar(
         context: context,
         future: () =>
-            matrix.client.getProfileFromUserId(userId).catchError((_) {
+            matrix.client.getProfileFromUserId(UserId(userId)).catchError((_) {
               noProfileWarning = true;
-              return Profile(userId: userId);
+              return Profile(userId: UserId(userId));
             }),
       );
       if (profileResult.result == null) return;
@@ -233,15 +233,16 @@ class UrlLauncher {
       // Room alias or room ID
       final roomIdOrAlias = primaryId;
       var room =
-          matrix.client.getRoomByAlias(roomIdOrAlias) ??
-          matrix.client.getRoomById(roomIdOrAlias);
+          matrix.client.getRoomByAlias(RoomAlias(roomIdOrAlias)) ??
+          matrix.client.getRoomById(RoomId(roomIdOrAlias));
       var roomId = room?.id;
 
       if (room == null && sigil == '#') {
         // Resolve alias
         final response = await showFutureLoadingSnackbar(
           context: context,
-          future: () => matrix.client.getRoomIdByAlias(roomIdOrAlias),
+          future: () =>
+              matrix.client.getRoomIdByAlias(RoomAlias(roomIdOrAlias)),
         );
         final result = response.result;
         if (result != null) {
@@ -366,8 +367,8 @@ class UrlLauncher {
       final roomIdOrAlias = identityParts.primaryIdentifier;
       final event = identityParts.secondaryIdentifier;
       var room =
-          matrix.client.getRoomByAlias(roomIdOrAlias) ??
-          matrix.client.getRoomById(roomIdOrAlias);
+          matrix.client.getRoomByAlias(RoomAlias(roomIdOrAlias)) ??
+          matrix.client.getRoomById(RoomId(roomIdOrAlias));
       var roomId = room?.id;
       // we make the servers a set and later on convert to a list, so that we can easily
       // deduplicate servers added via alias lookup and query parameter
@@ -376,7 +377,8 @@ class UrlLauncher {
         // we were unable to find the room locally...so resolve it
         final response = await showFutureLoadingSnackbar(
           context: context,
-          future: () => matrix.client.getRoomIdByAlias(roomIdOrAlias),
+          future: () =>
+              matrix.client.getRoomIdByAlias(RoomAlias(roomIdOrAlias)),
         );
         final result = response.result;
         if (result != null) {
@@ -417,7 +419,7 @@ class UrlLauncher {
               title: 'Join room $roomIdOrAlias',
             ) ==
             OkCancelResult.ok) {
-          roomId = roomIdOrAlias;
+          roomId = RoomId(roomIdOrAlias);
           final response = await showFutureLoadingSnackbar(
             context: context,
             future: () => matrix.client.joinRoom(
@@ -449,9 +451,9 @@ class UrlLauncher {
       final profileResult = await showFutureLoadingSnackbar(
         context: context,
         future: () =>
-            matrix.client.getProfileFromUserId(userId).catchError((_) {
+            matrix.client.getProfileFromUserId(UserId(userId)).catchError((_) {
               noProfileWarning = true;
-              return Profile(userId: userId);
+              return Profile(userId: UserId(userId));
             }),
       );
       showProfile(

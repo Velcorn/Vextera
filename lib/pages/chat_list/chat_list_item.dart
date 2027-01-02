@@ -11,6 +11,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_list/chat_call_indicator.dart';
 import 'package:extera_next/pages/chat_list/chat_draft_badge.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/event_preview.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/membership_extension.dart';
@@ -422,18 +423,15 @@ class _ChatListItemState extends State<ChatListItem> {
                             '${lastEvent?.eventId}_${lastEvent?.type}_${lastEvent?.redacted}',
                           ),
                           future: needLastEventSender
-                              ? lastEvent.calcLocalizedBody(
-                                  MatrixLocals(L10n.of(context)),
-                                  hideReply: true,
-                                  hideEdit: true,
-                                  plaintextBody: true,
+                              ? lastEvent.localizedPreview(
+                                  locals,
                                   removeMarkdown: false,
                                   withSenderNamePrefix:
                                       !isDirectChat ||
                                       directChatMatrixId != lastEvent.senderId,
                                 )
                               : null,
-                          initialData: lastEvent?.calcLocalizedBodyFallback(
+                          initialData: lastEvent?.calcLocalizedBody(
                             MatrixLocals(L10n.of(context)),
                             hideReply: true,
                             hideEdit: true,

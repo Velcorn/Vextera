@@ -16,8 +16,6 @@ concurrency:
 
 env:
   FLUTTER_VERSION: 3.47.9
-  SDK_REPO: https://source.extera.xyz/Extera/matrix-dart-sdk.git
-  SDK_BRANCH: dev
 
 jobs:
   test:
@@ -27,7 +25,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: git fetch origin +refs/heads/main:refs/remotes/origin/main
-      - run: git clone --depth 1 -b "$SDK_BRANCH" "$SDK_REPO" ../matrix-dart-sdk
+      - run: sh scripts/vextera/checkout-matrix-sdk.sh
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}

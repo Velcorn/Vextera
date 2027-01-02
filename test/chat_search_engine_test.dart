@@ -11,7 +11,7 @@ class _Event extends Fake implements Event {
   final String type;
   final int n;
   @override
-  String get eventId => 'e$n';
+  EventId get eventId => EventId('e$n');
   @override
   DateTime get originServerTs => DateTime(2026, 1, n);
 }

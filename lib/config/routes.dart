@@ -220,7 +220,7 @@ abstract class AppRoutes {
                 state,
                 ProfilePage(
                   Profile(
-                    userId: state.pathParameters['user_id']!,
+                    userId: UserId(state.pathParameters['user_id']!),
                     displayName: state.uri.queryParameters['display_name'],
                     avatarUrl:
                         state.uri.queryParameters.containsKey('avatar_uri')

@@ -18,7 +18,7 @@ class ChatWidgets extends StatefulWidget {
 class ChatWidgetsController extends State<ChatWidgets> {
   Room get room {
     final client = Matrix.of(context).client;
-    return client.getRoomById(widget.roomId)!;
+    return client.getRoomById(RoomId(widget.roomId))!;
   }
 
   // List<StrippedStateEvent> get widgetEvents {

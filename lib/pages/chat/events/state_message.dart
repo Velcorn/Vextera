@@ -63,9 +63,7 @@ class _StateMessageState extends State<StateMessage> {
                   child: Padding(
                     padding: const .symmetric(horizontal: 8.0, vertical: 4.0),
                     child: Text(
-                      event.calcLocalizedBodyFallback(
-                        MatrixLocals(L10n.of(context)),
-                      ),
+                      event.calcLocalizedBody(MatrixLocals(L10n.of(context))),
                       textAlign: .center,
                       maxLines: 2,
                       overflow: .ellipsis,

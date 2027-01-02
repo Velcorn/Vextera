@@ -80,7 +80,7 @@ class SettingsAccountsSection extends StatelessWidget {
       key: ObjectKey(client),
       future: client.fetchOwnProfile(),
       builder: (context, snapshot) {
-        final name = snapshot.data?.displayName ?? mxid.localpart ?? mxid;
+        final name = snapshot.data?.displayName ?? mxid.localpart;
         return ListTile(
           leading: Avatar(
             mxContent: snapshot.data?.avatarUrl,

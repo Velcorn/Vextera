@@ -17,7 +17,7 @@ bool isKnownBridgeBot(String userId) {
 
 extension BridgedSenderExtension on Event {
   bool get isFromBridgedSender =>
-      _bridgedLocalpart.hasMatch(senderId.localpart ?? '');
+      _bridgedLocalpart.hasMatch(senderId.localpart);
 
   bool get isMutedBridgedNotification =>
       AppSettings.muteBridgedNotifications.value && isFromBridgedSender;

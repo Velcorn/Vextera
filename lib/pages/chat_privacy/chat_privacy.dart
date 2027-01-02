@@ -17,7 +17,7 @@ class ChatPrivacy extends StatefulWidget {
 class ChatPrivacyController extends State<ChatPrivacy> {
   Room get room {
     final client = Matrix.of(context).client;
-    return client.getRoomById(widget.roomId)!;
+    return client.getRoomById(RoomId(widget.roomId))!;
   }
 
   String get _eventKey => 'xyz.extera.room_privacy_settings.${room.id}';

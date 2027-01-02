@@ -89,9 +89,10 @@ class DevicesSettingsController extends State<DevicesSettings> {
     if (displayName == null) return;
     final success = await showFutureLoadingDialog(
       context: context,
-      future: () => Matrix.of(
-        context,
-      ).client.updateDevice(device.deviceId, displayName: displayName),
+      future: () => Matrix.of(context).client.updateDevice(
+        DeviceId(device.deviceId),
+        displayName: displayName,
+      ),
     );
     if (success.error == null) {
       reload();

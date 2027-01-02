@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
-import 'package:matrix/matrix.dart' show Client, DeviceKeys, Logs, Room, User;
+import 'package:matrix/matrix.dart'
+    show Client, DeviceKeys, Logs, Room, RoomId, User, UserId;
 
 import 'package:extera_next/config/themes.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
@@ -26,7 +27,7 @@ import 'package:extera_next/widgets/avatar.dart';
 import 'package:extera_next/widgets/matrix.dart';
 
 class LiveKitCallScreen extends StatefulWidget {
-  final String roomId;
+  final RoomId roomId;
   final List<Uri> liveKitServiceUrls;
   final String? callStateKey;
   final bool noNotification;
@@ -131,7 +132,7 @@ class _LiveKitCallScreenState extends State<LiveKitCallScreen> {
     final userId = idx > 0 ? identity.substring(0, idx) : identity;
     final profile = (_client ?? Matrix.of(context).client)
         .getRoomById(widget.roomId)
-        ?.unsafeGetUserFromMemoryOrFallback(userId);
+        ?.unsafeGetUserFromMemoryOrFallback(UserId(userId));
     return profile;
   }
 
@@ -2037,7 +2038,7 @@ Future<void> openLiveKitCall(
     if (context.mounted) {
       final route = MaterialPageRoute(
         builder: (_) => LiveKitCallScreen(
-          roomId: roomId,
+          roomId: RoomId(roomId),
           liveKitServiceUrls: const [],
           callStateKey: manager.callStateKey,
           noNotification: noNotification,
@@ -2074,7 +2075,7 @@ Future<void> openLiveKitCall(
   }
 
   final client = Matrix.of(context).client;
-  final room = client.getRoomById(roomId);
+  final room = client.getRoomById(RoomId(roomId));
   if (room == null) return;
 
   final deviceId = client.deviceID ?? '';
@@ -2121,7 +2122,7 @@ Future<void> openLiveKitCall(
   if (context.mounted) {
     final route = MaterialPageRoute(
       builder: (_) => LiveKitCallScreen(
-        roomId: roomId,
+        roomId: RoomId(roomId),
         liveKitServiceUrls: urls.toList(),
         callStateKey: stateKey,
       ),

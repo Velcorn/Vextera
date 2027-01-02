@@ -23,7 +23,7 @@ class _Client extends Fake implements Client {
   Map<String, BasicEvent> get accountData => const {};
 
   @override
-  String get userID => '@$clientName:example.org';
+  UserId get userID => UserId('@$clientName:example.org');
 
   _Client(this.clientName);
 
@@ -45,7 +45,7 @@ class _Room extends Fake implements Room {
   _Room(this.client);
 
   @override
-  String get id => '!design:example.org';
+  RoomId get id => RoomId('!design:example.org');
 
   @override
   String getLocalizedDisplayname([
@@ -68,7 +68,7 @@ class _Room extends Fake implements Room {
   Membership get membership => Membership.join;
 
   @override
-  String? get directChatMatrixID => null;
+  UserId? get directChatMatrixID => null;
 
   @override
   Uri? get avatar => null;

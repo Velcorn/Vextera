@@ -22,7 +22,7 @@ class ChatAdminSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final room = Matrix.of(context).client.getRoomById(roomId);
+    final room = Matrix.of(context).client.getRoomById(RoomId(roomId));
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.chatAdminSettings)),

@@ -240,8 +240,8 @@ class _HtmlMessageState extends State<HtmlMessage> {
       final raw = node.text ?? '';
 
       final text = raw.trim().isEmpty && raw.contains('\n')
-        ? ''
-        : raw.replaceAll(RegExp(r'\s+'), ' ');
+          ? ''
+          : raw.replaceAll(RegExp(r'\s+'), ' ');
 
       final parentTag = node.parent?.localName;
       if (const {
@@ -283,7 +283,9 @@ class _HtmlMessageState extends State<HtmlMessage> {
                 ),
               );
             }
-            final user = room.unsafeGetUserFromMemoryOrFallback(matrixId);
+            final user = room.unsafeGetUserFromMemoryOrFallback(
+              UserId(matrixId),
+            );
             return WidgetSpan(
               child: MatrixPill(
                 key: Key('user_pill_$matrixId'),
@@ -299,8 +301,8 @@ class _HtmlMessageState extends State<HtmlMessage> {
           if (matrixId.sigil == '#' || matrixId.sigil == '!') {
             final client = this.room?.client ?? Matrix.of(context).client;
             final room = matrixId.sigil == '!'
-                ? client.getRoomById(matrixId)
-                : client.getRoomByAlias(matrixId);
+                ? client.getRoomById(RoomId(matrixId))
+                : client.getRoomByAlias(RoomAlias(matrixId));
             return WidgetSpan(
               child: MatrixPill(
                 name: room?.getLocalizedDisplayname() ?? matrixId,

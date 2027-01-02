@@ -17,7 +17,7 @@ class InvitationSelectionView extends StatelessWidget {
   Widget build(BuildContext context) {
     final room = Matrix.of(
       context,
-    ).client.getRoomById(controller.widget.roomId);
+    ).client.getRoomById(RoomId(controller.widget.roomId));
     if (room == null) {
       return Scaffold(
         appBar: AppBar(title: Text(L10n.of(context).oopsSomethingWentWrong)),
@@ -100,8 +100,7 @@ class InvitationSelectionView extends StatelessWidget {
                                     controller
                                         .foundProfiles[i]
                                         .userId
-                                        .localpart ??
-                                    L10n.of(context).user,
+                                        .localpart,
                               ),
                             ),
                       )
@@ -127,8 +126,7 @@ class InvitationSelectionView extends StatelessWidget {
                                     avatarUrl: contacts[i].avatarUrl,
                                     displayName:
                                         contacts[i].displayName ??
-                                        contacts[i].id.localpart ??
-                                        L10n.of(context).user,
+                                        contacts[i].id.localpart,
                                     userId: contacts[i].id,
                                   ),
                                   isMember: participants.contains(
@@ -138,8 +136,7 @@ class InvitationSelectionView extends StatelessWidget {
                                     context,
                                     contacts[i].id,
                                     contacts[i].displayName ??
-                                        contacts[i].id.localpart ??
-                                        L10n.of(context).user,
+                                        contacts[i].id.localpart,
                                   ),
                                 ),
                           );
@@ -180,7 +177,7 @@ class _InviteContactListTile extends StatelessWidget {
         onTap: () => showProfile(context: context, profile: profile),
       ),
       title: Text(
-        profile.displayName ?? profile.userId.localpart ?? l10n.user,
+        profile.displayName ?? profile.userId.localpart,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

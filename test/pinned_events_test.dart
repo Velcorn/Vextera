@@ -47,11 +47,11 @@ class _Event extends Fake implements Event {
   @override
   final String type;
   @override
-  final String eventId;
+  final EventId eventId;
   @override
   bool redacted;
   @override
-  String calcLocalizedBodyFallback(
+  String calcLocalizedBody(
     MatrixLocalizations i18n, {
     bool withSenderNamePrefix = false,
     bool hideReply = false,
@@ -104,7 +104,7 @@ void main() {
     final ids = <String>[];
     final pins = PinnedEventsNotifier(
       getIds: () => ids,
-      loadEvent: (id) async => _Event(id),
+      loadEvent: (id) async => _Event(EventId(id)),
     );
     addTearDown(pins.dispose);
     await pins.refresh();
@@ -115,7 +115,7 @@ void main() {
   });
 
   test('notifies when the same pin decrypts on refresh', () async {
-    var event = _Event('pin', type: EventTypes.Encrypted);
+    var event = _Event(const EventId('pin'), type: EventTypes.Encrypted);
     final pins = PinnedEventsNotifier(
       getIds: () => ['pin'],
       loadEvent: (id) async => event,
@@ -125,7 +125,7 @@ void main() {
     expect(pins.events.single.type, EventTypes.Encrypted);
     var changes = 0;
     pins.addListener(() => changes++);
-    event = _Event('pin');
+    event = _Event(const EventId('pin'));
     await pins.refresh();
     expect(changes, 1);
     expect(pins.events.single, same(event));
@@ -134,7 +134,7 @@ void main() {
   test(
     'deduplicates in order, caches misses, retries errors and drops later redactions',
     () async {
-      final first = _Event('first');
+      final first = _Event(const EventId('first'));
       final calls = <String>[];
       final pins = PinnedEventsNotifier(
         getIds: () => ['retry', 'missing', 'first', 'first', 'deleted'],
@@ -142,7 +142,9 @@ void main() {
           calls.add(id);
           if (id == 'retry' && calls.length == 1) throw StateError('offline');
           if (id == 'missing') return null;
-          return id == 'first' ? first : _Event(id, redacted: id == 'deleted');
+          return id == 'first'
+              ? first
+              : _Event(EventId(id), redacted: id == 'deleted');
         },
       );
       addTearDown(pins.dispose);
@@ -168,13 +170,13 @@ void main() {
     var id = 'old';
     final pins = PinnedEventsNotifier(
       getIds: () => [id],
-      loadEvent: (id) async => id == 'old' ? slow.future : _Event(id),
+      loadEvent: (id) async => id == 'old' ? slow.future : _Event(EventId(id)),
       changes: changes.stream,
     );
     final pending = pins.refresh();
     id = 'new';
     await pins.refresh();
-    slow.complete(_Event('old'));
+    slow.complete(_Event(const EventId('old')));
     await pending;
     expect(pins.events.single.eventId, 'new');
     final changed = Completer<void>();
@@ -194,7 +196,7 @@ void main() {
   testWidgets('last live pin handles scroll and unpin, all dead hides bar', (
     tester,
   ) async {
-    final live = _Event('Welcome');
+    final live = _Event(const EventId('Welcome'));
     final pins = PinnedEventsNotifier(
       getIds: () => ['Welcome', 'gone'],
       loadEvent: (id) async => id == 'gone' ? null : live,
@@ -219,7 +221,7 @@ void main() {
     final pins = PinnedEventsNotifier(
       getIds: () => ['Meeting at noon', 'deleted', 'Bring a notebook', 'gone'],
       loadEvent: (id) async =>
-          id == 'gone' ? null : _Event(id, redacted: id == 'deleted'),
+          id == 'gone' ? null : _Event(EventId(id), redacted: id == 'deleted'),
     );
     addTearDown(pins.dispose);
     final scrolls = <String>[];

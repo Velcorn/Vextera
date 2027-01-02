@@ -39,7 +39,7 @@ Future<Client?> showAccountChooserDialog({
                             ),
                             title: Text(
                               snapshot.data?.displayName ??
-                                  client.userID!.localpart!,
+                                  client.userID!.localpart,
                               overflow: TextOverflow.ellipsis,
                             ),
                             subtitle: Text(

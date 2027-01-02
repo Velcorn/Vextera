@@ -8,14 +8,14 @@ const _bot = '@telegrambot:example.org';
 
 class _Room extends Fake implements Room {
   @override
-  String get id => '!test:example.org';
+  RoomId get id => RoomId('!test:example.org');
 
   @override
   final states = {
     'uk.half-shot.bridge': {
       'telegram': StrippedStateEvent(
         type: 'uk.half-shot.bridge',
-        senderId: _bot,
+        senderId: UserId(_bot),
         content: {
           'bridgebot': _bot,
           'protocol': {'id': 'telegram'},
@@ -28,8 +28,8 @@ class _Room extends Fake implements Room {
 Event _event(Room room, String id, {required String sender, String? target}) =>
     Event(
       room: room,
-      eventId: id,
-      senderId: sender,
+      eventId: EventId(id),
+      senderId: UserId(sender),
       originServerTs: DateTime.utc(2026),
       type: target == null ? EventTypes.Message : bridgeDeliveryEventType,
       content: target == null

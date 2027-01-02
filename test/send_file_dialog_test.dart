@@ -49,7 +49,7 @@ class _Room extends Fake implements Room {
   Object? Function()? onSendFileEvent;
 
   @override
-  Future<String?> sendFileEvent(
+  Future<EventId?> sendFileEvent(
     MatrixFile file, {
     String? txid,
     Event? inReplyTo,

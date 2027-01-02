@@ -17,7 +17,7 @@ import 'package:extera_next/widgets/theme_builder.dart';
 
 class _Client extends Fake implements Client {
   @override
-  String get userID => '@ana:example.org';
+  UserId get userID => UserId('@ana:example.org');
 }
 
 class _Matrix extends Fake implements MatrixState {

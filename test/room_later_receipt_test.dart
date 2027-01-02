@@ -16,14 +16,14 @@ class _Client extends Client {
   _Client(DatabaseApi database) : super('test', database: database);
 
   @override
-  String get userID => _own;
+  UserId get userID => UserId(_own);
 }
 
 class _Room extends Room {
-  _Room(Client client) : super(id: _roomId, client: client);
+  _Room(Client client) : super(id: RoomId(_roomId), client: client);
 
   @override
-  String get directChatMatrixID => _peer;
+  UserId get directChatMatrixID => UserId(_peer);
 }
 
 Future<MatrixSdkDatabase> _open(Directory directory) async =>
@@ -47,7 +47,7 @@ void main() {
       try {
         await initial.transaction(
           () => initial.storeEventUpdate(
-            _roomId,
+            RoomId(_roomId),
             MatrixEvent.fromJson({
               'event_id': _ownId,
               'sender': _own,

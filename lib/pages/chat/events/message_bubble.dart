@@ -526,7 +526,9 @@ class _MessageBubbleState extends State<MessageBubble> {
               final replyEvent = snapshot.hasData
                   ? snapshot.data!
                   : Event(
-                      eventId: event.inReplyToEventId() ?? '\$fake_event_id',
+                      eventId:
+                          event.inReplyToEventId() ??
+                          const EventId(r'$fake_event_id'),
                       content: {'msgtype': 'm.text', 'body': '...'},
                       senderId: event.senderId,
                       type: 'm.room.message',

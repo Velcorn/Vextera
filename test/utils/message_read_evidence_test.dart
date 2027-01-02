@@ -5,7 +5,7 @@ import 'package:extera_next/utils/message_read_evidence.dart';
 
 class _Room extends Fake implements Room {
   @override
-  String get id => '!test:example.org';
+  RoomId get id => RoomId('!test:example.org');
 }
 
 const _own = '@own:example.org';
@@ -18,8 +18,8 @@ Event _event(
   Map<String, Object?> content = const {},
 }) => Event(
   room: _Room(),
-  eventId: id,
-  senderId: sender,
+  eventId: EventId(id),
+  senderId: UserId(sender),
   originServerTs: DateTime.utc(2026),
   type: type,
   content: content,

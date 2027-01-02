@@ -13,6 +13,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat_list/chat_call_indicator.dart';
 import 'package:extera_next/pages/chat_list/unread_bubble.dart';
 import 'package:extera_next/utils/localized_exception_extension.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/event_preview.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/membership_extension.dart';
@@ -68,6 +69,7 @@ class _LastMessageSubtitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lastEvent = joinedRoom.previewLastEvent;
+    final locals = MatrixLocals(L10n.of(context));
     final ownMessage = lastEvent?.senderId == client.userID;
     final directChatMatrixId = joinedRoom.directChatMatrixID;
     final isDirectChat = directChatMatrixId != null;
@@ -129,11 +131,8 @@ class _LastMessageSubtitle extends StatelessWidget {
                     '${lastEvent?.eventId}_${lastEvent?.type}_${lastEvent?.redacted}',
                   ),
                   future: needLastEventSender
-                      ? lastEvent.calcLocalizedBody(
-                          MatrixLocals(L10n.of(context)),
-                          hideReply: true,
-                          hideEdit: true,
-                          plaintextBody: true,
+                      ? lastEvent.localizedPreview(
+                          locals,
                           removeMarkdown: false,
                           withSenderNamePrefix:
                               (!isDirectChat ||
@@ -141,7 +140,7 @@ class _LastMessageSubtitle extends StatelessWidget {
                                   lastEvent.senderId),
                         )
                       : null,
-                  initialData: lastEvent?.calcLocalizedBodyFallback(
+                  initialData: lastEvent?.calcLocalizedBody(
                     MatrixLocals(L10n.of(context)),
                     hideReply: true,
                     hideEdit: true,
@@ -241,7 +240,7 @@ class _SpaceViewState extends State<SpaceView> {
     final name = room?.name;
     final canonicalAlias = room?.canonicalAlias;
     return SpaceRoomsChunk$2(
-      roomId: roomId,
+      roomId: RoomId(roomId),
       name: (name != null && name.isNotEmpty) ? name : null,
       canonicalAlias: (canonicalAlias != null && canonicalAlias.isNotEmpty)
           ? canonicalAlias
@@ -259,7 +258,7 @@ class _SpaceViewState extends State<SpaceView> {
     for (final child in space.spaceChildren) {
       final roomId = child.roomId;
       if (roomId == null) continue;
-      final childRoom = space.client.getRoomById(roomId);
+      final childRoom = space.client.getRoomById(RoomId(roomId));
       // Skips rooms not synced locally; hierarchy provides their metadata.
       if (childRoom == null) continue;
       // putIfAbsent keeps cached and server-provided chunk data intact.
@@ -268,7 +267,7 @@ class _SpaceViewState extends State<SpaceView> {
   }
 
   SpaceRoomsChunk$2? _ensureLocalChunk(Room space, String roomId) {
-    final room = space.client.getRoomById(roomId);
+    final room = space.client.getRoomById(RoomId(roomId));
     if (room == null) return null;
     // putIfAbsent keeps cached and server-provided chunk data intact.
     return _chunks.putIfAbsent(roomId, () => _localChunk(room, roomId));
@@ -292,7 +291,7 @@ class _SpaceViewState extends State<SpaceView> {
 
   List<SpaceRoomsChunk$2> _childChunksOf(String parentId, Room space) {
     final parentChunk = _chunks[parentId];
-    final parentRoom = space.client.getRoomById(parentId);
+    final parentRoom = space.client.getRoomById(RoomId(parentId));
     final children = <SpaceRoomsChunk$2>[];
     // parentId seeds seen to drop self-reference loops.
     final seen = <String>{parentId};
@@ -378,7 +377,7 @@ class _SpaceViewState extends State<SpaceView> {
 
   void _loadHierarchy() async {
     final matrix = Matrix.of(context);
-    final room = matrix.client.getRoomById(widget.spaceId);
+    final room = matrix.client.getRoomById(RoomId(widget.spaceId));
     if (room == null) return;
     // Server rejects hierarchy requests for rooms the own user is banned from.
     if (room.isBanned) return;
@@ -409,7 +408,7 @@ class _SpaceViewState extends State<SpaceView> {
 
     try {
       final hierarchy = await room.client.getSpaceHierarchy(
-        widget.spaceId,
+        RoomId(widget.spaceId),
         suggestedOnly: false,
         maxDepth: 2,
         from: _nextBatch,
@@ -456,7 +455,7 @@ class _SpaceViewState extends State<SpaceView> {
 
   void _joinChildRoom(SpaceRoomsChunk$2 item) async {
     final client = Matrix.of(context).client;
-    final space = client.getRoomById(widget.spaceId);
+    final space = client.getRoomById(RoomId(widget.spaceId));
 
     final joined = await showAdaptiveDialog<bool>(
       context: context,
@@ -474,7 +473,7 @@ class _SpaceViewState extends State<SpaceView> {
   }
 
   void _onSpaceAction(SpaceActions action) async {
-    final space = Matrix.of(context).client.getRoomById(widget.spaceId);
+    final space = Matrix.of(context).client.getRoomById(RoomId(widget.spaceId));
 
     switch (action) {
       case SpaceActions.settings:
@@ -575,7 +574,7 @@ class _SpaceViewState extends State<SpaceView> {
     );
     if (action == null) return;
     if (!mounted) return;
-    final space = Matrix.of(context).client.getRoomById(widget.spaceId);
+    final space = Matrix.of(context).client.getRoomById(RoomId(widget.spaceId));
     if (space == null) return;
     switch (action) {
       case SpaceChildAction.edit:
@@ -608,7 +607,7 @@ class _SpaceViewState extends State<SpaceView> {
           context: context,
           future: () async {
             await newSpace.setSpaceChild(newSpace.id);
-            await space.removeSpaceChild(roomId);
+            await space.removeSpaceChild(RoomId(roomId));
           },
         );
         if (result.isError) return;
@@ -627,7 +626,7 @@ class _SpaceViewState extends State<SpaceView> {
         if (!mounted) return;
         final result = await showFutureLoadingDialog(
           context: context,
-          future: () => space.removeSpaceChild(roomId),
+          future: () => space.removeSpaceChild(RoomId(roomId)),
         );
         if (result.isError) return;
         if (!mounted) return;
@@ -676,7 +675,7 @@ class _SpaceViewState extends State<SpaceView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final room = Matrix.of(context).client.getRoomById(widget.spaceId);
+    final room = Matrix.of(context).client.getRoomById(RoomId(widget.spaceId));
     final displayname =
         room?.getLocalizedDisplayname() ?? L10n.of(context).nothingFound;
     const avatarSize = Avatar.defaultSize / 1.25;
@@ -815,7 +814,7 @@ class _SpaceViewState extends State<SpaceView> {
                     .map((parent) {
                       final roomId = parent.roomId;
                       if (roomId == null) return null;
-                      return room.client.getRoomById(roomId);
+                      return room.client.getRoomById(RoomId(roomId));
                     })
                     .whereType<Room>()
                     .toList();

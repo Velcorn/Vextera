@@ -22,21 +22,21 @@ import 'package:extera_next/widgets/theme_builder.dart';
 class _Database extends Fake implements DatabaseApi {
   @override
   Future<User?> getUser(String userId, Room room) async =>
-      User(userId, room: room, displayName: 'Ana', membership: 'join');
+      User(UserId(userId), room: room, displayName: 'Ana', membership: 'join');
   @override
   Future<CachedPresence?> getPresence(String userId) async =>
-      CachedPresence(PresenceType.offline, null, null, false, userId);
+      CachedPresence(PresenceType.offline, null, null, false, UserId(userId));
 }
 
 class _Client extends Client {
   _Client() : super('colors', database: _Database());
   @override
-  String get userID => '@ana:example.org';
+  UserId get userID => UserId('@ana:example.org');
   @override
   Future<Profile> fetchOwnProfile({
     bool getFromRooms = true,
     bool cache = true,
-  }) async => Profile(userId: userID, displayName: 'Ana');
+  }) async => Profile(userId: UserId(userID), displayName: 'Ana');
 }
 
 class _Matrix extends Fake implements MatrixState {

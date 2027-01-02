@@ -50,12 +50,15 @@ void main() {
         final matrix = _Matrix();
         final router = _Router(matrix);
         final source = Client('source', database: _Database());
-        final room = Room(id: '!voice:example.org', client: source);
+        final room = Room(
+          id: const RoomId('!voice:example.org'),
+          client: source,
+        );
         final event = Event(
           room: room,
           type: EventTypes.Message,
-          senderId: '@alice:example.org',
-          eventId: r'$voice',
+          senderId: const UserId('@alice:example.org'),
+          eventId: const EventId(r'$voice'),
           originServerTs: DateTime.utc(2027),
           content: {
             'msgtype': 'm.audio',

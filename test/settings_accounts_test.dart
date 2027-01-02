@@ -21,7 +21,7 @@ import 'package:extera_next/widgets/matrix.dart';
 
 class _Client extends Fake implements Client {
   @override
-  final String userID;
+  final UserId userID;
   final String displayName;
 
   _Client(this.userID, this.displayName);
@@ -66,7 +66,7 @@ class _Client extends Fake implements Client {
   Map<String, BasicEvent> get accountData => const {};
 
   @override
-  List<String> get ignoredUsers => const [];
+  List<UserId> get ignoredUsers => const [];
 
   @override
   ShareKeysWith shareKeysWith = ShareKeysWith.crossVerifiedIfEnabled;
@@ -81,7 +81,9 @@ class _Client extends Fake implements Client {
   Future<Profile> fetchOwnProfile({
     bool getFromRooms = true,
     bool cache = true,
-  }) => SynchronousFuture(Profile(userId: userID, displayName: displayName));
+  }) => SynchronousFuture(
+    Profile(userId: UserId(userID), displayName: displayName),
+  );
 
   @override
   Future<Profile> getProfileFromUserId(
@@ -167,8 +169,8 @@ void main() {
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await AppSettings.init(loadWebConfigFile: false);
-      final first = _Client('@ana:example.org', 'Ana');
-      final second = _Client('@bea:example.org', 'Bea');
+      final first = _Client(const UserId('@ana:example.org'), 'Ana');
+      final second = _Client(const UserId('@bea:example.org'), 'Bea');
       final matrix = _Matrix([
         first,
         second,
@@ -263,8 +265,8 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await AppSettings.init(loadWebConfigFile: false);
       await AppSettings.displayNavigationRail.setItem(true);
-      final first = _Client('@ana:example.org', 'Ana');
-      final second = _Client('@bea:example.org', 'Bea');
+      final first = _Client(const UserId('@ana:example.org'), 'Ana');
+      final second = _Client(const UserId('@bea:example.org'), 'Bea');
       final matrix = _Matrix([
         first,
         second,
@@ -329,8 +331,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     SharedPreferences.setMockInitialValues({});
     await AppSettings.init(loadWebConfigFile: false);
-    final first = _Client('@ana:example.org', 'Ana');
-    final second = _Client('@bea:example.org', 'Bea');
+    final first = _Client(const UserId('@ana:example.org'), 'Ana');
+    final second = _Client(const UserId('@bea:example.org'), 'Bea');
     final matrix = _Matrix([
       first,
       second,

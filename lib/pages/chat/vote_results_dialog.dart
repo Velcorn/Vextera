@@ -214,7 +214,7 @@ class _VoterChipsState extends State<_VoterChips> {
             return FutureBuilder<User?>(
               key: ValueKey(userId),
               initialData: cached,
-              future: cached == null ? room.requestUser(userId) : null,
+              future: cached == null ? room.requestUser(UserId(userId)) : null,
               builder: (context, snapshot) {
                 final user = cached ?? snapshot.data;
                 final name = user?.displayName?.trim();

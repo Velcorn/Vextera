@@ -65,7 +65,7 @@ class _Server {
         )
         ..homeserver = Uri.parse('https://example.org')
         ..accessToken = 'mock';
-  late final room = Room(id: '!chat:example.org', client: client);
+  late final room = Room(id: const RoomId('!chat:example.org'), client: client);
 
   Future<http.Response> _respond(http.Request request) async {
     requests.add(request.url);

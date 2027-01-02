@@ -445,9 +445,11 @@ class SettingsStyleView extends StatelessWidget {
                                       children: [
                                         StateMessage(
                                           Event(
-                                            eventId: 'style_dummy',
+                                            eventId: const EventId(
+                                              'style_dummy',
+                                            ),
                                             room: Room(
-                                              id: '!style_dummy',
+                                              id: const RoomId('!style_dummy'),
                                               client: client,
                                             ),
                                             content: {'membership': 'join'},
@@ -460,7 +462,9 @@ class SettingsStyleView extends StatelessWidget {
                                         ),
                                         Message(
                                           Event(
-                                            eventId: 'style_dummy_1',
+                                            eventId: const EventId(
+                                              'style_dummy_1',
+                                            ),
                                             content: {
                                               'msgtype': 'm.text',
                                               'body': L10n.of(
@@ -477,7 +481,7 @@ class SettingsStyleView extends StatelessWidget {
                                             status: .sent,
                                             type: EventTypes.Message,
                                             room: Room(
-                                              id: '!style_dummy',
+                                              id: const RoomId('!style_dummy'),
                                               client: client,
                                             ),
                                           ),
@@ -503,7 +507,9 @@ class SettingsStyleView extends StatelessWidget {
                                         ),
                                         Message(
                                           Event(
-                                            eventId: 'style_dummy_2',
+                                            eventId: const EventId(
+                                              'style_dummy_2',
+                                            ),
                                             content: {
                                               'msgtype': 'm.text',
                                               'body': L10n.of(
@@ -516,11 +522,13 @@ class SettingsStyleView extends StatelessWidget {
                                               ).settingsStyleMessage2,
                                             },
                                             originServerTs: DateTime.now(),
-                                            senderId: '@yuki:example.com',
+                                            senderId: const UserId(
+                                              '@yuki:example.com',
+                                            ),
                                             status: .sent,
                                             type: EventTypes.Message,
                                             room: Room(
-                                              id: '!style_dummy',
+                                              id: const RoomId('!style_dummy'),
                                               client: client,
                                             ),
                                           ),
@@ -546,7 +554,9 @@ class SettingsStyleView extends StatelessWidget {
                                         ),
                                         Message(
                                           Event(
-                                            eventId: 'style_dummy_3',
+                                            eventId: const EventId(
+                                              'style_dummy_3',
+                                            ),
                                             content: {
                                               'msgtype': 'm.text',
                                               'body': L10n.of(
@@ -563,7 +573,7 @@ class SettingsStyleView extends StatelessWidget {
                                             status: .sent,
                                             type: EventTypes.Message,
                                             room: Room(
-                                              id: '!style_dummy',
+                                              id: const RoomId('!style_dummy'),
                                               client: client,
                                             ),
                                           ),

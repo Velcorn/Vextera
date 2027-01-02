@@ -18,12 +18,11 @@ class PinnedEvents extends StatelessWidget {
     super.key,
   });
 
-  String _label(BuildContext context, Event event) =>
-      event.calcLocalizedBodyFallback(
-        MatrixLocals(L10n.of(context)),
-        withSenderNamePrefix: true,
-        hideReply: true,
-      );
+  String _label(BuildContext context, Event event) => event.calcLocalizedBody(
+    MatrixLocals(L10n.of(context)),
+    withSenderNamePrefix: true,
+    hideReply: true,
+  );
 
   Future<void> _displayPinnedEventsDialog(BuildContext context) async {
     final eventId = events.length == 1

@@ -63,8 +63,8 @@ void main() {
       );
       final redaction = Event(
         room: room,
-        eventId: 'redaction',
-        senderId: _alex,
+        eventId: const EventId('redaction'),
+        senderId: UserId(_alex),
         type: EventTypes.Redaction,
         originServerTs: voice.originServerTs.add(const Duration(days: 1)),
         content: {'redacts': voice.eventId},
@@ -149,7 +149,7 @@ void main() {
     expect(find.text('Alex Rivera'), findsOneWidget);
     await _save(tester, capture, 'details_bridged');
 
-    room.states.remove('m.bridge');
+    room.bridged = false;
     client.onRoomState.add((
       roomId: room.id,
       state: room.getState(EventTypes.RoomName)!,
@@ -270,8 +270,8 @@ void main() {
       final room = _DirectRoom(client, peer: peer);
       room.lastEvent = Event(
         room: room,
-        eventId: 'preview',
-        senderId: _alex,
+        eventId: const EventId('preview'),
+        senderId: UserId(_alex),
         originServerTs: DateTime.utc(2026),
         type: EventTypes.Message,
         content: {'msgtype': MessageTypes.Text, 'body': 'Hello'},
@@ -279,8 +279,8 @@ void main() {
       database.events = [
         Event(
           room: room,
-          eventId: 'reaction',
-          senderId: sender,
+          eventId: const EventId('reaction'),
+          senderId: UserId(sender),
           originServerTs: DateTime.utc(2026, 2),
           type: EventTypes.Reaction,
           content: {},
@@ -339,14 +339,14 @@ void main() {
     final room = _DirectRoom(client);
     room.lastEvent = Event(
       room: room,
-      eventId: 'preview',
-      senderId: _alex,
+      eventId: const EventId('preview'),
+      senderId: UserId(_alex),
       originServerTs: DateTime.utc(2026),
       type: EventTypes.Message,
       content: {'msgtype': MessageTypes.Text, 'body': 'Hello'},
     );
     room.receiptState.global.otherUsers[_jo] = LatestReceiptStateData(
-      'older',
+      const EventId('older'),
       9999999999999,
     );
     addTearDown(drafts.dispose);
@@ -364,7 +364,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.done), findsOneWidget);
     room.receiptState.global.otherUsers[_jo] = LatestReceiptStateData(
-      'reaction',
+      const EventId('reaction'),
       1,
     );
     client.onSync.add(
@@ -422,7 +422,9 @@ void main() {
     expect(tester.widget<Avatar>(find.byType(Avatar)).mxContent, isNull);
 
     const url = 'mxc://example.org/jo-avatar';
-    room.setState(User(_jo, room: room, membership: 'join', avatarUrl: url));
+    room.setState(
+      User(UserId(_jo), room: room, membership: 'join', avatarUrl: url),
+    );
     await tester.pumpAndSettle();
     expect(
       tester.widget<Avatar>(find.byType(Avatar)).mxContent,
@@ -516,12 +518,12 @@ class _Database extends Fake implements DatabaseApi {
   Uint8List? avatar;
 
   @override
-  Future<List<String>> getEventIdList(
+  Future<List<EventId>> getEventIdList(
     Room room, {
     int start = 0,
     bool includeSending = false,
     int? limit,
-  }) async => ['reaction', 'preview', 'older'];
+  }) async => const [EventId('reaction'), EventId('preview'), EventId('older')];
 
   @override
   Future<Uint8List?> getFile(Uri mxcUri) async => avatar;
@@ -544,13 +546,14 @@ class _Client extends Client {
     : super('shared-media-fixture', database: database);
 
   @override
-  String get userID => _alex;
+  UserId get userID => UserId(_alex);
 
   @override
   Future<CachedPresence> fetchCurrentPresence(
     String userId, {
     bool fetchOnlyFromCached = false,
-  }) async => CachedPresence(PresenceType.offline, null, null, false, userId);
+  }) async =>
+      CachedPresence(PresenceType.offline, null, null, false, UserId(userId));
 }
 
 class _Matrix extends Fake implements MatrixState {
@@ -572,12 +575,12 @@ class _Matrix extends Fake implements MatrixState {
 class _DirectRoom extends Room {
   final String? peer;
   _DirectRoom(Client client, {this.peer = _jo})
-    : super(id: _roomId, client: client) {
+    : super(id: RoomId(_roomId), client: client) {
     setState(_state(EventTypes.RoomName, {'name': 'Jo'}));
   }
 
   @override
-  String? get directChatMatrixID => peer;
+  UserId? get directChatMatrixID => peer == null ? null : UserId(peer!);
 
   @override
   Future<User?> requestUser(
@@ -593,11 +596,10 @@ enum _DetailsScenario { dm, group }
 class _DetailsRoom extends _Room {
   final _DetailsScenario scenario;
 
-  _DetailsRoom(super.client, this.scenario) {
-    states.remove('m.bridge');
+  _DetailsRoom(super.client, this.scenario)
+    : super(dm: scenario == _DetailsScenario.dm) {
+    bridged = false;
     if (scenario == _DetailsScenario.dm) {
-      states.remove(EventTypes.RoomTopic);
-      states.remove(EventTypes.RoomCanonicalAlias);
       setState(_state(EventTypes.RoomName, {'name': 'Jo Park'}));
       setState(_state(EventTypes.RoomPowerLevels, {'state_default': 50}));
       const key = 'im.vextera.local_room_name';
@@ -610,36 +612,46 @@ class _DetailsRoom extends _Room {
     summary = RoomSummary.fromJson({'m.joined_member_count': 5});
     for (final name in ['Maya Chen', 'Sam Patel', 'Nora Lee']) {
       final id = '@${name.split(' ').first.toLowerCase()}:example.org';
-      setState(User(id, room: this, displayName: name, membership: 'join'));
+      setState(
+        User(UserId(id), room: this, displayName: name, membership: 'join'),
+      );
     }
   }
 
   @override
-  String? get directChatMatrixID =>
-      scenario == _DetailsScenario.dm ? _jo : null;
+  UserId? get directChatMatrixID =>
+      scenario == _DetailsScenario.dm ? const UserId(_jo) : null;
 }
 
 class _Room extends Room {
   final searchPages = <String?, _SearchPage>{};
   final searchBatches = <String?>[];
 
-  _Room(Client client)
+  bool bridged = true;
+
+  @override
+  Map<String, Map<String, StrippedStateEvent>> get states =>
+      bridged ? super.states : (Map.of(super.states)..remove('m.bridge'));
+
+  _Room(Client client, {bool dm = false})
     : super(
-        id: _roomId,
+        id: RoomId(_roomId),
         client: client,
         summary: RoomSummary.fromJson({'m.joined_member_count': 2}),
       ) {
     setState(_state(EventTypes.RoomName, {'name': 'Winter Trails'}));
-    setState(
-      _state(EventTypes.RoomTopic, {
-        'topic': 'Routes, cabin plans, and weekend trail photos.',
-      }),
-    );
-    setState(
-      _state(EventTypes.RoomCanonicalAlias, {
-        'alias': '#winter-trails:example.org',
-      }),
-    );
+    if (!dm) {
+      setState(
+        _state(EventTypes.RoomTopic, {
+          'topic': 'Routes, cabin plans, and weekend trail photos.',
+        }),
+      );
+      setState(
+        _state(EventTypes.RoomCanonicalAlias, {
+          'alias': '#winter-trails:example.org',
+        }),
+      );
+    }
     setState(
       _state(EventTypes.RoomPowerLevels, {
         'users': {_alex: 100},
@@ -652,9 +664,16 @@ class _Room extends Room {
       }, key: 'trail'),
     );
     setState(
-      User(_alex, room: this, displayName: 'Alex Rivera', membership: 'join'),
+      User(
+        UserId(_alex),
+        room: this,
+        displayName: 'Alex Rivera',
+        membership: 'join',
+      ),
     );
-    setState(User(_jo, room: this, displayName: 'Jo Park', membership: 'join'));
+    setState(
+      User(UserId(_jo), room: this, displayName: 'Jo Park', membership: 'join'),
+    );
   }
 
   @override
@@ -703,7 +722,7 @@ StrippedStateEvent _state(
   type: type,
   content: content,
   stateKey: key,
-  senderId: _alex,
+  senderId: UserId(_alex),
 );
 
 class _MediaEvent extends Event {
@@ -712,8 +731,8 @@ class _MediaEvent extends Event {
   _MediaEvent(Room room, int index, this.thumbnail)
     : super(
         room: room,
-        eventId: 'media-$index',
-        senderId: _alex,
+        eventId: EventId('media-$index'),
+        senderId: UserId(_alex),
         type: EventTypes.Message,
         originServerTs: DateTime(2026, index < 6 ? 12 : 11, 12 - index),
         content: {
@@ -743,8 +762,8 @@ class _MediaEvent extends Event {
 
 Event _voice(Room room, int index, String sender, int duration) => Event(
   room: room,
-  eventId: 'voice-$index',
-  senderId: sender,
+  eventId: EventId('voice-$index'),
+  senderId: UserId(sender),
   type: EventTypes.Message,
   originServerTs: DateTime(2026, 12, 12 - index),
   content: {
@@ -762,8 +781,8 @@ List<Event> _events(Room room, List<Uint8List> thumbnails) => [
   _voice(room, 4, _jo, 18000),
   Event(
     room: room,
-    eventId: 'file',
-    senderId: _alex,
+    eventId: const EventId('file'),
+    senderId: UserId(_alex),
     type: EventTypes.Message,
     originServerTs: DateTime(2026, 12, 12),
     content: {'msgtype': MessageTypes.File, 'body': 'Packing list.pdf'},
@@ -776,8 +795,8 @@ List<Event> _events(Room room, List<Uint8List> thumbnails) => [
   ].indexed)
     Event(
       room: room,
-      eventId: 'link-$index',
-      senderId: _jo,
+      eventId: EventId('link-$index'),
+      senderId: UserId(_jo),
       type: EventTypes.Message,
       originServerTs: DateTime(2026, 12, 12 - index * 2),
       content: {'msgtype': MessageTypes.Text, 'body': body},

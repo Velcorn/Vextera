@@ -85,7 +85,7 @@ class ChatPrivacyList extends StatelessWidget {
                 itemCount: ids.length,
                 itemBuilder: (context, index) {
                   final roomId = ids[index];
-                  final room = client.getRoomById(roomId);
+                  final room = client.getRoomById(RoomId(roomId));
                   if (room == null) return const SizedBox.shrink();
                   return ChatListItem(
                     room,

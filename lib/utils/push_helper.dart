@@ -16,6 +16,7 @@ import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/bridged_sender.dart';
 import 'package:extera_next/utils/client_download_content_extension.dart';
 import 'package:extera_next/utils/client_manager.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/event_preview.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/notification_background_handler.dart';
@@ -247,12 +248,9 @@ class PushHelper {
       // Calculate the body
       final body = event.type == EventTypes.Encrypted
           ? l10n!.newMessageInFluffyChat
-          : await event.calcLocalizedBody(
+          : await event.localizedPreview(
               matrixLocals,
-              plaintextBody: true,
               withSenderNamePrefix: false,
-              hideReply: true,
-              hideEdit: true,
               removeMarkdown: true,
             );
 
@@ -379,7 +377,7 @@ class PushHelper {
             groupConversation: !event.room.isDirectChat,
             messages: [newMessage],
           ),
-      ticker: event.calcLocalizedBodyFallback(
+      ticker: event.calcLocalizedBody(
         matrixLocals,
         plaintextBody: true,
         withSenderNamePrefix: !event.room.isDirectChat,

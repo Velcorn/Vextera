@@ -38,7 +38,7 @@ class NewGroupController extends State<NewGroup> {
     if (widget.parentSpaceId == null) {
       return null;
     }
-    return client.getRoomById(widget.parentSpaceId!);
+    return client.getRoomById(RoomId(widget.parentSpaceId!));
   }
 
   Uint8List? avatar;

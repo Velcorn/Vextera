@@ -18,7 +18,7 @@ class ChatAclSettings extends StatefulWidget {
 class ChatAclSettingsController extends State<ChatAclSettings> {
   String get roomId => widget.roomId;
 
-  Room get room => Matrix.of(context).client.getRoomById(roomId)!;
+  Room get room => Matrix.of(context).client.getRoomById(RoomId(roomId))!;
 
   late bool ipLiteralsDraft;
   late List<String> allowDraft;

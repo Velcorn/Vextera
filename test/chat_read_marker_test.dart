@@ -20,7 +20,7 @@ class _Client extends Client {
   _Client() : super('read-marker', database: _Database());
 
   @override
-  String get userID => '@me:example.org';
+  UserId get userID => UserId('@me:example.org');
 
   @override
   String get prevBatch => 'test';
@@ -29,7 +29,8 @@ class _Client extends Client {
   Future<CachedPresence> fetchCurrentPresence(
     String userId, {
     bool fetchOnlyFromCached = false,
-  }) async => CachedPresence(PresenceType.offline, null, null, false, userId);
+  }) async =>
+      CachedPresence(PresenceType.offline, null, null, false, UserId(userId));
 }
 
 class _Matrix extends MatrixState {
@@ -64,23 +65,25 @@ class _Timeline extends RoomTimeline {
 
 class _Room extends Room {
   @override
-  String? directChatMatrixID;
+  UserId? directChatMatrixID;
 
   late final List<Event> events;
   late final timeline = _Timeline(this, events);
 
   _Room(Client client, int unread, {bool own = false, this.directChatMatrixID})
-    : super(id: '!chat:example.org', client: client) {
+    : super(id: const RoomId('!chat:example.org'), client: client) {
     final sender = directChatMatrixID ?? '@bob:example.org';
     for (final id in [client.userID!, sender]) {
-      setState(User(id, room: this, displayName: id, membership: 'join'));
+      setState(
+        User(UserId(id), room: this, displayName: id, membership: 'join'),
+      );
     }
     events = List.generate(
       unread + 1,
       (index) => Event(
         room: this,
-        eventId: '\$${unread - index}:example.org',
-        senderId: own ? client.userID! : sender,
+        eventId: EventId('\$${unread - index}:example.org'),
+        senderId: UserId(own ? client.userID! : sender),
         type: EventTypes.Message,
         originServerTs: DateTime(2026, 1, 1, 12, 0, unread - index),
         content: {'msgtype': MessageTypes.Text, 'body': 'Hello'},
@@ -90,7 +93,7 @@ class _Room extends Room {
   }
 
   @override
-  String get fullyRead => r'$0:example.org';
+  EventId get fullyRead => EventId(r'$0:example.org');
 
   @override
   bool get hasNewMessages => lastEvent?.eventId != fullyRead;
@@ -114,7 +117,7 @@ Future<_Room> _open(
   WidgetTester tester,
   int unread, {
   bool own = false,
-  String? peer,
+  UserId? peer,
   String? reactionSender,
   int reactionSecond = 2,
 }) async {
@@ -135,8 +138,8 @@ Future<_Room> _open(
       0,
       Event(
         room: room,
-        eventId: r'$reaction:example.org',
-        senderId: reactionSender,
+        eventId: const EventId(r'$reaction:example.org'),
+        senderId: UserId(reactionSender),
         type: EventTypes.Reaction,
         originServerTs: DateTime(2026, 1, 1, 12, 0, reactionSecond),
         content: {
@@ -182,7 +185,7 @@ void main() {
   testWidgets(
     'a bridged DM shows the newer message time until presence catches up',
     (tester) async {
-      const peer = '@telegram_123:example.org';
+      const peer = UserId('@telegram_123:example.org');
       final room = await _open(tester, 0, peer: peer);
       final sent = DateTime.now().subtract(const Duration(minutes: 40));
       room.events.insert(
@@ -190,7 +193,7 @@ void main() {
         Event(
           room: room,
           senderId: peer,
-          eventId: r'$new',
+          eventId: const EventId(r'$new'),
           type: EventTypes.Message,
           content: {'msgtype': MessageTypes.Text, 'body': 'Hi'},
           originServerTs: sent,
@@ -234,13 +237,13 @@ void main() {
   test(
     'DM activity ignores our replies, bridge notices and absent presence',
     () {
-      const peer = '@bob:example.org';
+      const peer = UserId('@bob:example.org');
       final room = _Room(_Client(), 0, own: true)..directChatMatrixID = peer;
       final presence = CachedPresence.neverSeen(peer);
       final message = Event(
         room: room,
         senderId: peer,
-        eventId: r'$message',
+        eventId: const EventId(r'$message'),
         type: EventTypes.Message,
         content: {'msgtype': MessageTypes.Text},
         originServerTs: DateTime(2025, 12, 31),
@@ -248,8 +251,8 @@ void main() {
       room.events.addAll([
         Event(
           room: room,
-          senderId: '@telegrambot:example.org',
-          eventId: r'$notice',
+          senderId: const UserId('@telegrambot:example.org'),
+          eventId: const EventId(r'$notice'),
           type: EventTypes.Message,
           content: {'msgtype': MessageTypes.Notice},
           originServerTs: DateTime(2026),
@@ -268,20 +271,23 @@ void main() {
   );
 
   test('a bridge bot DM supplies neither activity nor receipts', () {
-    const bot = '@telegrambot:example.org';
+    const bot = UserId('@telegrambot:example.org');
     final room = _Room(_Client(), 0, own: true)..directChatMatrixID = bot;
     room.events.insert(
       0,
       Event(
         room: room,
         senderId: bot,
-        eventId: 'bot',
+        eventId: const EventId('bot'),
         type: EventTypes.Message,
         originServerTs: DateTime.utc(2026),
         content: {},
       ),
     );
-    room.receiptState.global.otherUsers[bot] = LatestReceiptStateData('bot', 1);
+    room.receiptState.global.otherUsers[bot] = LatestReceiptStateData(
+      const EventId('bot'),
+      1,
+    );
     expect(room.readMessages(room.timeline), isEmpty);
   });
 

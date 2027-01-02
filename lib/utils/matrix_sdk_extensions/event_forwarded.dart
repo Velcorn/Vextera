@@ -67,7 +67,7 @@ extension EventForwarded on Event {
       content: forwardedContent,
       type: type == EventTypes.Sticker ? type : EventTypes.Message,
       eventId: eventId,
-      senderId: f.sender ?? senderId,
+      senderId: UserId(f.sender ?? senderId),
       originServerTs: f.originServerTs ?? originServerTs,
       room: room,
     );

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat/chat.dart';
@@ -29,7 +30,7 @@ class ThreadPage extends StatelessWidget {
 
   Widget _buildThread(BuildContext context, Widget? child) {
     final client = Matrix.of(context).client;
-    final room = client.getRoomById(roomId);
+    final room = client.getRoomById(RoomId(roomId));
     if (room == null) {
       return Scaffold(
         appBar: AppBar(title: Text(L10n.of(context).oopsSomethingWentWrong)),
