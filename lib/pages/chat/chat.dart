@@ -2721,6 +2721,8 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
               child: ClipPath(
                 clipper: MultiHoleClipper(holes: [?_messageRect]),
                 child: BackdropFilter(
+                  // Work around menu freezes after resizing on Linux with NVIDIA.
+                  enabled: !PlatformInfos.isLinux,
                   filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
                   child: AnimatedOpacity(
                     opacity: _messageRect == null ? 0 : 1,
