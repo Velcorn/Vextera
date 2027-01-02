@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/utils/bridged_sender.dart';
+import 'package:extera_next/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/msc4584_soft_ignore.dart';
 import 'package:extera_next/utils/message_read_evidence.dart';
 import 'package:extera_next/utils/room_bridge.dart';
@@ -124,6 +125,42 @@ extension RoomStatusExtension on Room {
         ? peer
         : null;
   }
+
+  /// Bridges may deliver a message before they refresh the sender's presence.
+  /// Keep an absent timestamp private and never change the SDK presence cache.
+  DateTime? dmLastActive(CachedPresence? presence, Iterable<Event> events) {
+    final reported = presence?.lastActiveTimestamp;
+    if (reported == null) return null;
+    final peer = readActivityPeer;
+    if (peer == null || peer == client.userID || peer != presence?.userid) {
+      return reported;
+    }
+
+    final now = DateTime.now();
+    var latest = reported;
+    // The room preview can be newer than the loaded timeline during a jump.
+    final preview = lastEvent;
+    if (preview != null &&
+        _isPeerMessage(preview, peer, now) &&
+        preview.originServerTs.isAfter(latest)) {
+      latest = preview.originServerTs;
+    }
+    // The SDK exposes the timeline newest first, including our own replies.
+    for (final event in events) {
+      if (!_isPeerMessage(event, peer, now)) continue;
+      if (event.originServerTs.isAfter(latest)) latest = event.originServerTs;
+      break;
+    }
+    return latest;
+  }
+
+  bool _isPeerMessage(Event event, String peer, DateTime now) =>
+      event.senderId == peer &&
+      event.status == EventStatus.synced &&
+      event.stateKey == null &&
+      !event.redacted &&
+      event.rendersAsMessage &&
+      !event.originServerTs.isAfter(now);
 
   Future<bool> hasLaterReceipt(String eventId, Set<String> receipts) async {
     // The SDK stores synced IDs newest first. Both positions must be known.

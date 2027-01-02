@@ -8,9 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:extera_next/config/app_settings.dart';
 import 'package:extera_next/generated/l10n/l10n.dart';
 import 'package:extera_next/pages/chat/chat.dart';
+import 'package:extera_next/utils/date_time_extension.dart';
 import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/widgets/background_audio_player.dart';
 import 'package:extera_next/widgets/matrix.dart';
+import 'package:extera_next/widgets/overflow_marquee.dart';
 
 class _Database extends Fake implements DatabaseApi {}
 
@@ -19,6 +21,9 @@ class _Client extends Client {
 
   @override
   String get userID => '@me:example.org';
+
+  @override
+  String get prevBatch => 'test';
 
   @override
   Future<CachedPresence> fetchCurrentPresence(
@@ -64,9 +69,9 @@ class _Room extends Room {
   late final List<Event> events;
   late final timeline = _Timeline(this, events);
 
-  _Room(Client client, int unread, {bool own = false})
+  _Room(Client client, int unread, {bool own = false, this.directChatMatrixID})
     : super(id: '!chat:example.org', client: client) {
-    const sender = '@bob:example.org';
+    final sender = directChatMatrixID ?? '@bob:example.org';
     for (final id in [client.userID!, sender]) {
       setState(User(id, room: this, displayName: id, membership: 'join'));
     }
@@ -109,6 +114,7 @@ Future<_Room> _open(
   WidgetTester tester,
   int unread, {
   bool own = false,
+  String? peer,
   String? reactionSender,
   int reactionSecond = 2,
 }) async {
@@ -116,7 +122,10 @@ Future<_Room> _open(
   SharedPreferences.setMockInitialValues({});
   await AppSettings.init(loadWebConfigFile: false);
   final client = _Client();
-  final room = _Room(client, unread, own: own);
+  if (peer != null) {
+    client.onSync.add(SyncUpdate.fromJson({'next_batch': 'test'}));
+  }
+  final room = _Room(client, unread, own: own, directChatMatrixID: peer);
   if (reactionSender != null) {
     room.receiptState.global.latestOwnReceipt = LatestReceiptStateData(
       room.fullyRead,
@@ -170,6 +179,94 @@ Future<_Room> _open(
 }
 
 void main() {
+  testWidgets(
+    'a bridged DM shows the newer message time until presence catches up',
+    (tester) async {
+      const peer = '@telegram_123:example.org';
+      final room = await _open(tester, 0, peer: peer);
+      final sent = DateTime.now().subtract(const Duration(minutes: 40));
+      room.events.insert(
+        0,
+        Event(
+          room: room,
+          senderId: peer,
+          eventId: r'$new',
+          type: EventTypes.Message,
+          content: {'msgtype': MessageTypes.Text, 'body': 'Hi'},
+          originServerTs: sent,
+        ),
+      );
+      final stale = sent.subtract(const Duration(days: 10));
+      final presence = CachedPresence(
+        PresenceType.offline,
+        null,
+        'Away',
+        false,
+        peer,
+      )..lastActiveTimestamp = stale;
+      room.client.onPresenceChanged.add(presence);
+      await tester.pump();
+      await tester.pump();
+      final context = tester.element(find.byType(ChatPageWithRoom));
+      final l10n = L10n.of(context);
+      expect(
+        tester
+            .widgetList<OverflowMarquee>(find.byType(OverflowMarquee))
+            .map((w) => w.text),
+        contains(
+          '${l10n.lastActiveAgo(sent.localizedTimeShort(context))} | Away',
+        ),
+      );
+      expect(presence.lastActiveTimestamp, stale);
+      presence.currentlyActive = true;
+      room.client.onPresenceChanged.add(presence);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester
+            .widgetList<OverflowMarquee>(find.byType(OverflowMarquee))
+            .map((w) => w.text),
+        contains('${l10n.currentlyActive} | Away'),
+      );
+    },
+  );
+
+  test(
+    'DM activity ignores our replies, bridge notices and absent presence',
+    () {
+      const peer = '@bob:example.org';
+      final room = _Room(_Client(), 0, own: true)..directChatMatrixID = peer;
+      final presence = CachedPresence.neverSeen(peer);
+      final message = Event(
+        room: room,
+        senderId: peer,
+        eventId: r'$message',
+        type: EventTypes.Message,
+        content: {'msgtype': MessageTypes.Text},
+        originServerTs: DateTime(2025, 12, 31),
+      );
+      room.events.addAll([
+        Event(
+          room: room,
+          senderId: '@telegrambot:example.org',
+          eventId: r'$notice',
+          type: EventTypes.Message,
+          content: {'msgtype': MessageTypes.Notice},
+          originServerTs: DateTime(2026),
+        ),
+        message,
+      ]);
+      expect(room.dmLastActive(presence, room.events), isNull);
+      presence.lastActiveTimestamp = DateTime(2025);
+      expect(room.dmLastActive(presence, room.events), message.originServerTs);
+      presence.lastActiveTimestamp = DateTime(2026);
+      expect(room.dmLastActive(presence, room.events), DateTime(2026));
+      room.lastEvent = message;
+      presence.lastActiveTimestamp = DateTime(2025);
+      expect(room.dmLastActive(presence, const []), message.originServerTs);
+    },
+  );
+
   test('a bridge bot DM supplies neither activity nor receipts', () {
     const bot = '@telegrambot:example.org';
     final room = _Room(_Client(), 0, own: true)..directChatMatrixID = bot;

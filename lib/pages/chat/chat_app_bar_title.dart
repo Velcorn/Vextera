@@ -10,6 +10,7 @@ import 'package:extera_next/utils/date_time_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/local_room_name_extension.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:extera_next/utils/matrix_sdk_extensions/room_verified_extension.dart';
+import 'package:extera_next/utils/room_status_extension.dart';
 import 'package:extera_next/utils/stream_extension.dart';
 import 'package:extera_next/utils/sync_status_localization.dart';
 import 'package:extera_next/widgets/avatar.dart';
@@ -44,6 +45,7 @@ String _roomSubtitle(BuildContext context, Room room) {
 
 Widget _presenceSubtitle(
   BuildContext context,
+  ChatController controller,
   CachedPresence? presence,
   TextStyle style,
 ) {
@@ -55,7 +57,10 @@ Widget _presenceSubtitle(
       style,
     );
   }
-  final lastActiveTimestamp = presence?.lastActiveTimestamp;
+  final lastActiveTimestamp = controller.room.dmLastActive(
+    presence,
+    controller.timeline?.events ?? const [],
+  );
   if (lastActiveTimestamp != null) {
     final lastActive = L10n.of(
       context,
@@ -65,13 +70,22 @@ Widget _presenceSubtitle(
   return const SizedBox.shrink();
 }
 
-Widget _roomSubtitleWidget(BuildContext context, Room room, TextStyle style) {
-  if (room.directChatMatrixID == null) {
+Widget _roomSubtitleWidget(
+  BuildContext context,
+  ChatController controller,
+  TextStyle style,
+) {
+  final room = controller.room;
+  final peer = room.directChatMatrixID;
+  if (peer == null) {
     return _subtitleMarquee(_roomSubtitle(context, room), style);
   }
   return PresenceBuilder(
-    userId: room.directChatMatrixID,
-    builder: (context, presence) => _presenceSubtitle(context, presence, style),
+    key: ValueKey((room.client, peer)),
+    client: room.client,
+    userId: peer,
+    builder: (context, presence) =>
+        _presenceSubtitle(context, controller, presence, style),
   );
 }
 
@@ -178,7 +192,7 @@ class ChatAppBarTitle extends StatelessWidget {
                       child: hide
                           ? _roomSubtitleWidget(
                               context,
-                              room,
+                              controller,
                               Theme.of(
                                 context,
                               ).textTheme.bodySmall!.copyWith(fontSize: 11),
@@ -277,7 +291,11 @@ class ChatAppBarTitle extends StatelessWidget {
                           return AnimatedSize(
                             duration: FluffyThemes.animationDuration,
                             child: hide
-                                ? _roomSubtitleWidget(context, room, style)
+                                ? _roomSubtitleWidget(
+                                    context,
+                                    controller,
+                                    style,
+                                  )
                                 : Row(
                                     children: [
                                       SizedBox.square(
